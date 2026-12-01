@@ -1,0 +1,25 @@
+{
+  "note": "Schedule rules from spec/WORK-SPEC.md (Schedule). Times are local wall-clock times; weekday is ISO (1 = Monday ... 7 = Sunday).",
+  "settings": { "activeDays": [1, 2, 3, 4, 5], "startHour": 8, "endHour": 19, "intervalMinutes": 15 },
+  "active": [
+    { "local": "2026-12-01T07:59:00", "weekday": 2, "expected": false },
+    { "local": "2026-12-01T08:00:00", "weekday": 2, "expected": true },
+    { "local": "2026-12-01T18:59:00", "weekday": 2, "expected": true },
+    { "local": "2026-12-01T19:00:00", "weekday": 2, "expected": false },
+    { "local": "2026-12-05T10:00:00", "weekday": 6, "expected": false }
+  ],
+  "effectiveIntervalMinutes": [
+    { "failures": 0, "expected": 15 },
+    { "failures": 1, "expected": 30 },
+    { "failures": 2, "expected": 60 },
+    { "failures": 5, "expected": 60 }
+  ],
+  "meetings": [
+    { "name": "prep window opens at 20 min", "minutesToStart": 20, "attendees": 2, "external": false, "expectPrep": true, "expectNudge": false },
+    { "name": "too early for prep", "minutesToStart": 21, "attendees": 3, "external": true, "expectPrep": false, "expectNudge": false },
+    { "name": "solo event gets no prep but still a nudge", "minutesToStart": 4, "attendees": 1, "external": false, "expectPrep": false, "expectNudge": true },
+    { "name": "external single attendee gets prep", "minutesToStart": 10, "attendees": 1, "external": true, "expectPrep": true, "expectNudge": false },
+    { "name": "nudge at 5 min", "minutesToStart": 5, "attendees": 0, "external": false, "expectPrep": false, "expectNudge": true },
+    { "name": "started meetings get nothing", "minutesToStart": 0, "attendees": 4, "external": true, "expectPrep": false, "expectNudge": false }
+  ]
+}

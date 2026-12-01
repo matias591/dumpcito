@@ -5,6 +5,7 @@ import BuddyCore
 import BuddyProgress
 import BuddySessions
 import BuddyUI
+import BuddyWork
 import EventKit
 import ServiceManagement
 import SwiftUI
@@ -44,6 +45,7 @@ final class BuddyController {
     private(set) var follower: ScreenFollower!
     let settings = BuddySettings()
     private(set) var menu: MenuPanel!
+    private(set) var work: WorkController!
     private var applyingSettings = false
     static let skinKey = "buddy.skin"
 
@@ -56,6 +58,11 @@ final class BuddyController {
         }
         follower = ScreenFollower(panel: panel, model: model)
         wireCallbacks()
+        work = WorkController(model: model, settings: settings)
+        work.alert = { [weak self] mood, sound, after in self?.workAlert(mood, sound, after) }
+        work.transient = { [weak self] mood, after in self?.settle(mood, after: after) }
+        work.currentMood = { [weak self] in self?.model.mood ?? .idle }
+        work.clearMood = { [weak self] in self?.settle(.idle, after: 0) }
         loadSettings()
         menu = MenuPanel(settings: settings)
         panel.onSecondaryClick = { [weak self] in self?.showMenu(near: self?.panel.frame ?? .zero) }
@@ -95,6 +102,16 @@ final class BuddyController {
         }
         if settings.launchAtLogin != launchAtLogin { setLaunchAtLogin(settings.launchAtLogin) }
         if settings.keepAwake != KeepAwake.isOn() { setKeepAwake(settings.keepAwake) }
+        work.settingsChanged()
+    }
+
+    /// Work alerts wait while the user is capturing, and never bury a coding session that needs them.
+    private func workAlert(_ mood: BuddyMood, _ sound: BuddySound, _ after: TimeInterval) {
+        guard !isPaused else { return }
+        if case .sessionNeedsYou = model.mood { deferred = (mood, sound, after); return }
+        if isBusyWithUser { deferred = (mood, sound, after); return }
+        settle(mood, after: after)
+        playSound(sound)
     }
 
     /// Opens the buddy's menu next to `anchor` (the buddy, or the menu bar icon).
@@ -106,6 +123,7 @@ final class BuddyController {
         settings.calendarNeedsFix = status.fixURL != nil
         calendarFixURL = status.fixURL
         refreshTools()
+        if model.workOn || settings.workOn { Task { await work.refreshClaude() } }
         settings.launchAtLogin = launchAtLogin
         syncKeepAwake()
         refreshProgress()
@@ -171,6 +189,10 @@ final class BuddyController {
         case .quit: NSApp.terminate(nil)
         case .fixCalendar: if let url = calendarFixURL { NSWorkspace.shared.open(url) }
         case .showTour: onShowTour()
+        case .workCheckNow: Task { await work.runScan(manual: true) }
+        case .workOpenConnectors: work.openConnectors()
+        case .workSetup: onShowSetup()
+        case .workClear: work.clearData()
         case .connect(let tool): connect(tool)
         case .disconnect(let tool): disconnect(tool)
         case .resetProgress:
@@ -182,6 +204,8 @@ final class BuddyController {
 
     /// Set by the app delegate: opens the walkthrough window.
     var onShowTour: () -> Void = {}
+    /// Set by the app delegate: opens the first-run chooser ("What do you use Dumpcito for?").
+    var onShowSetup: () -> Void = {}
 
     @discardableResult
     func connect(_ tool: AgentTool) -> Bool {
@@ -211,6 +235,7 @@ final class BuddyController {
     func start() {
         panel.orderFrontRegardless()
         follower.start()
+        work.start()
         CaptureCleanup.pruneOld()
         Task { await runSessions() }
         Task { await runSessionEvents() }
@@ -275,6 +300,10 @@ final class BuddyController {
     private func send(prompt: String, screenshot: URL?, to target: DispatchTarget) {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let prompt = text.isEmpty && screenshot != nil ? "Look at this screenshot." : text
+        if case .work = target {
+            work.ask(text, resume: nil)
+            return
+        }
         // Dispatch can wait seconds for the session to pick the prompt up; a second press must not send it twice.
         guard !isSending else { return }
         isSending = true
@@ -292,6 +321,7 @@ final class BuddyController {
 
     private static func sentLabel(for target: DispatchTarget) -> String {
         switch target {
+        case .work: "Asking Claude"
         case .session: "Copied. Paste it into your session"
         case .newSession: "Opened in VS Code, press Enter to send"
         }
@@ -383,15 +413,16 @@ final class BuddyController {
             break
         }
         guard !Task.isCancelled else { return }
-        Task { model.nextMeeting = await watcher.nextMeeting() }
+        Task { if !model.workOn { model.nextMeeting = await watcher.nextMeeting() } }
         Task {
             while !Task.isCancelled {
-                model.nextMeeting = await watcher.nextMeeting()
+                // Work mode: the connector meetings drive the panel and the banner instead of EventKit.
+                if !model.workOn { model.nextMeeting = await watcher.nextMeeting() }
                 try? await Task.sleep(for: .seconds(60))
             }
         }
         for await meeting in await watcher.nudges() {
-            guard !isPaused else { continue }
+            guard !isPaused, !model.workOn else { continue }
             if isBusyWithUser {
                 deferred = (.meetingSoon(meeting), .meeting, 120)
             } else {

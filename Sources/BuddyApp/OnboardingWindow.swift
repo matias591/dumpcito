@@ -10,20 +10,24 @@ final class OnboardingWindow: NSWindow, NSWindowDelegate {
     private let onFinish: (Bool) -> Void
     private var finished = false
 
-    init(settings: BuddySettings, actions: OnboardingActions, onFinish: @escaping (Bool) -> Void) {
+    init(settings: BuddySettings, actions: OnboardingActions, work: WorkSetupActions, start: SetupFlowView.Mode,
+         onFinish: @escaping (Bool) -> Void) {
         self.onFinish = onFinish
         super.init(contentRect: NSRect(origin: .zero, size: OnboardingView.size),
                    styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         var wrapped = actions
         let finish = actions.finish
         wrapped.finish = { [weak self] in finish(); self?.complete() }
+        var workWrapped = work
+        let workFinish = work.finish
+        workWrapped.finish = { [weak self] in workFinish(); self?.complete() }
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         isMovableByWindowBackground = true
         isReleasedWhenClosed = false
         standardWindowButton(.miniaturizeButton)?.isHidden = true
         standardWindowButton(.zoomButton)?.isHidden = true
-        contentViewController = NSHostingController(rootView: OnboardingView(settings: settings, actions: wrapped))
+        contentViewController = NSHostingController(rootView: SetupFlowView(settings: settings, tourActions: wrapped, workActions: workWrapped, start: start))
         delegate = self
         center()
     }

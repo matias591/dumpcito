@@ -1,5 +1,6 @@
 import AppKit
 import BuddyUI
+import BuddyWork
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -10,21 +11,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = BuddyController()
         buildStatusItem()
-        controller.onShowTour = { [weak self] in self?.showTour() }
+        controller.onShowTour = { [weak self] in self?.showTour(.tour) }
+        controller.onShowSetup = { [weak self] in self?.showTour(.choose) }
         controller.start()
-        if !controller.hasOnboarded { showTour() }
+        // First run: ask what Dumpcito is for, unless work mode or a coding tool is already set up.
+        if !controller.hasOnboarded && !controller.work.isEnabled && controller.settings.connectedTools.isEmpty { showTour(.choose) }
+        else if !controller.hasOnboarded && !controller.work.isEnabled { showTour(.tour) }
     }
 
-    private func showTour() {
+    private func showTour(_ start: SetupFlowView.Mode) {
         if let tour { tour.present(); return }
         let c = controller!
+        let w = c.work!
+        let work = WorkSetupActions(
+            installClaude: { w.installClaude() }, recheckClaude: { Task { await w.refreshClaude() } }, signIn: { w.signIn() },
+            checkConnections: { w.checkConnections() }, openConnectors: { w.openConnectors() },
+            copyPhonePrompt: { w.copyPhonePrompt() }, finish: { w.finishSetup() })
         let actions = OnboardingActions(
             connectTool: { c.connect($0) },
             refreshTools: { c.refreshTools() },
             allowCalendar: { await c.allowCalendar() },
             allowVoice: { await c.allowVoice() },
             finish: {})
-        let window = OnboardingWindow(settings: c.settings, actions: actions) { [weak self] completed in
+        let window = OnboardingWindow(settings: c.settings, actions: actions, work: work, start: start) { [weak self] completed in
             if completed { c.hasOnboarded = true }
             c.startPermissionServices(promptForPermissions: false)
             self?.tour = nil

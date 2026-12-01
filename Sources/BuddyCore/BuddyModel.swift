@@ -12,6 +12,17 @@ public enum BuddyMood: Equatable, Sendable {
     case sessionNeedsYou(AgentSession)
     case sent(String)
     case error(String)
+    // Work mode.
+    /// One item that needs the user (high = amber needs-you look, normal = neutral).
+    case workItem(WorkItem)
+    /// "N things for you".
+    case workDigest(Int)
+    /// A new morning brief is ready.
+    case workBrief(String)
+    /// Meeting prep is ready (meeting id and title).
+    case workPrep(meetingID: String, title: String)
+    case askThinking(String)
+    case askAnswer(String)
 
     public static func == (l: BuddyMood, r: BuddyMood) -> Bool {
         switch (l, r) {
@@ -22,6 +33,12 @@ public enum BuddyMood: Equatable, Sendable {
         case let (.sessionNeedsYou(a), .sessionNeedsYou(b)): return a == b
         case let (.sent(a), .sent(b)): return a == b
         case let (.error(a), .error(b)): return a == b
+        case let (.workItem(a), .workItem(b)): return a == b
+        case let (.workDigest(a), .workDigest(b)): return a == b
+        case let (.workBrief(a), .workBrief(b)): return a == b
+        case let (.workPrep(a, _), .workPrep(b, _)): return a == b
+        case let (.askThinking(a), .askThinking(b)): return a == b
+        case let (.askAnswer(a), .askAnswer(b)): return a == b
         case (.choosingTarget, .choosingTarget): return true
         default: return false
         }
@@ -45,7 +62,31 @@ public final class BuddyModel {
     public var anchoredTop = false
     public var anchoredLeading = false
 
+    // MARK: Work mode state (the UI only reads this; the app writes it)
+    public var workOn = false
+    public var workItems: [WorkItem] = []
+    /// Today's morning brief, empty when none.
+    public var workBrief = ""
+    /// Prep briefs by meeting id.
+    public var workPreps: [String: WorkPrep] = [:]
+    /// Meeting ids whose prep is being written right now.
+    public var workPrepRunning: Set<String> = []
+    /// The prep currently open in the panel.
+    public var shownPrepID: String?
+    public var ask: AskState = .idle
+    public var connectors: [WorkSource: ConnectorState] = [:]
+    /// A scan is running (shown as a quiet "Checking" label).
+    public var workBriefOpen = false
+    public var workScanning = false
+    public var workError: String?
+
     // Callbacks the UI invokes; the app sets them.
+    public var onOpenURL: (URL) -> Void = { _ in }
+    public var onPrep: (MeetingEvent) -> Void = { _ in }
+    public var onAsk: (String) -> Void = { _ in }
+    public var onFollowUp: (String) -> Void = { _ in }
+    public var onCopy: (String) -> Void = { _ in }
+    public var onDismissAsk: () -> Void = {}
     public var onPick: (DispatchTarget) -> Void = { _ in }
     public var onJoinMeeting: (MeetingEvent) -> Void = { _ in }
     public var onDismiss: () -> Void = {}

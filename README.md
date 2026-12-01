@@ -6,6 +6,7 @@ A small companion that lives on your desktop. It taps you when a coding agent (C
 - **It finds you.** Hops to the display you are on. While it needs you it trails your cursor, and holds still when you move toward it so you can click it.
 - **Hold to talk.** Hold `Ctrl+Option+Space`, say something, and send your words plus a screenshot to a Claude Code session. Speech is recognised on your Mac.
 - **Three skins.** Jelly, Pixel and Pocket. Right-click Dumpcito to switch, mute sounds, pause, or replay the tour.
+- **Work mode (optional).** Not a coder? Dumpcito can watch Slack, email, your calendar and Salesforce through your company's Claude connectors, tell you what needs you, prepare you for meetings, and answer questions. See [Work mode](#work-mode).
 
 Two native apps: macOS 14 or later (Apple Silicon or Intel), and Windows 10/11 (x64, tray app). The Windows app is new and has had less real-world testing; see [Windows](#windows).
 
@@ -37,6 +38,24 @@ The tour lists Claude Code, Codex and Cursor. Connecting adds a small hook to th
 
 Hold-to-talk copies your transcribed prompt to the clipboard so you can paste it into an already open session, or opens a **new** Claude Code session in VS Code with it filled in (you press Enter).
 
+## Work mode
+
+A desk assistant for Support, Sales, Customer Success or anyone else. Pick **Work** in the first-run setup (or **Set up…** in the menu) and choose your team.
+
+- **What needs you.** Every 15 minutes during work hours (weekdays 8:00–19:00 by default) it checks Slack DMs and mentions, emails waiting for your reply, and your team's Salesforce records (Support: your open Cases with a new customer reply; Sales: your Opportunities and new Leads; Customer Success: escalations and renewals on your accounts). New things show as a small card with **Open**. More than three at once become one "N things for you" card.
+- **Morning brief.** The first check of the day also writes a short brief: today's meetings, the top open items, what is due.
+- **Meeting prep.** About 20 minutes before a meeting with other people, it pulls the account, open cases or deals, recent emails and Slack threads, and Confluence pages, and writes a short prep with talking points. Five minutes before, the meeting card has **Join** and **Prep**.
+- **Ask Claude.** Type a question in the panel (or hold to talk on the Mac): "What's the latest on case 00012345?", "Which of my accounts renew next quarter?", "Draft a reply to Dana". Follow-up questions keep the context.
+- **On your phone.** Install the Claude app (App Store or Google Play) and sign in with the same work account: the same connections work there. The setup's phone step gives you a morning-brief prompt to schedule in the Claude app, which then notifies your phone.
+
+How it works and what it needs:
+
+- Dumpcito runs the official **Claude Code** command-line tool in the background, signed in as you. Setup installs it (one command in a visible Terminal or PowerShell window) and opens Claude's sign-in page. Every Claude Team and Enterprise seat includes Claude Code.
+- It only sees what your Claude account is connected to (claude.ai > Settings > Connectors): Slack, Gmail, Google Calendar, Atlassian (Confluence) and Salesforce, or whatever your admin enabled. **Connections** in the menu shows each one; **Connect** opens that settings page. Dumpcito never holds a password or token.
+- **Read-only, drafts at most.** A guard built into Dumpcito approves every tool call Claude makes. Background checks and meeting prep can only read. Ask can also create email or Slack drafts, which you review and send yourself. Nothing is ever sent, posted, changed or deleted, even if an email or message tries to tell Claude to.
+- Each check uses your Claude plan's usage. Checks use the small Haiku model; prep and answers use Sonnet. Change the interval or hours in the menu.
+- Stored on your computer, owner-only: item titles and links, meeting titles and attendees, briefs and preps (`~/Library/Application Support/Dumpcito/work/` on the Mac, `%LOCALAPPDATA%\Dumpcito\work\` on Windows), and a log with run times only. **Clear work data** deletes them. Turning Work mode off stops all checks.
+
 ## Levels (experimental, off by default)
 
 Switch on **Levels** in the menu and Dumpcito grows with you. It counts finished Claude Code sessions and meetings you join through Dumpcito, sets your level against your own last four weeks, and gets slightly bigger as you level up. Beating your usual pace earns nothing extra, a quiet week costs nothing, and levels never go down.
@@ -53,7 +72,7 @@ Dumpcito reads the macOS Calendar app, so it works with any calendar macOS knows
 
 What Dumpcito does, so you can judge it:
 
-- **No network access.** There is no networking code in the app. Speech recognition runs on-device, and Dumpcito refuses to fall back to Apple's servers.
+- **No network access of its own.** There is no networking code in the app. Speech recognition runs on-device, and Dumpcito refuses to fall back to Apple's servers. Work mode, which is off unless you turn it on, runs the Claude Code tool, which talks to Anthropic and to the tools your Claude account is connected to; see [Work mode](#work-mode).
 - **What it reads.** The state files its own hook writes (session id, folder, first 80 characters of your last prompt as a title, and state) and, on the Mac, your calendar events (title, time, join link). It does not read transcripts or your code.
 - **What it writes.** One small state file per session in `~/.dumpcito/state/`, screenshots in `~/Library/Caches/Dumpcito/captures/`, and, only if you turn Levels on, a counts file in `~/Library/Application Support/Dumpcito/`. All are owner-only (mode 0600, directories 0700). Screenshots older than 24 hours are deleted at launch and before each new capture.
 - **Screenshots can contain secrets.** If you send one to an agent that has shell access, the agent can read what is in it. Treat text visible on screen as untrusted input to that agent.
@@ -94,7 +113,8 @@ A native tray app (C#, .NET 8, WPF) with the same hook pipeline and the same ale
 - A checklist opens on first run. Connect Claude Code, Codex and/or Cursor; a tick appears once Dumpcito sees that tool send an event.
 - Connecting copies `Dumpcito.exe` to `%LOCALAPPDATA%\Dumpcito\` so the hooks keep working if you delete the download.
 - Alerts are small cards in the bottom-right corner with a system sound. Tray menu: active sessions, connect checklist, launch at login, quit.
-- Not on Windows yet: hold-to-talk, screenshots, calendar nudges, skins and Levels.
+- [Work mode](#work-mode) works on Windows too: left-click the tray icon for the panel (meetings, items, brief, Ask), alerts are cards in the corner. Run from anywhere, the exe installs itself to `%LOCALAPPDATA%\Dumpcito\`, adds a Start menu entry and starts at sign-in.
+- Not on Windows yet: hold-to-talk, screenshots, local Calendar nudges for coding mode, skins and Levels.
 - Build: `cd windows && dotnet test tests/Dumpcito.Core.Tests && dotnet publish src/Dumpcito.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`.
 
 ## How alerts work

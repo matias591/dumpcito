@@ -4,6 +4,8 @@ import CoreGraphics
 /// Payload-free mood, for change detection and lookups.
 enum MoodKind: Hashable {
     case idle, meeting, listening, choosing, finished, needsYou, sent, error
+    /// Work mode: an item, digest, brief or prep (neutral), a high-urgency item (needs-you look), ask running, ask answered.
+    case work, workHigh, askThinking, askAnswer
 }
 
 /// What sits next to the character.
@@ -25,6 +27,10 @@ extension BuddyMood {
         case .sessionNeedsYou: .needsYou
         case .sent: .sent
         case .error: .error
+        case let .workItem(i): i.urgency == .high ? .workHigh : .work
+        case .workDigest, .workBrief, .workPrep: .work
+        case .askThinking: .askThinking
+        case .askAnswer: .askAnswer
         }
     }
 
@@ -37,6 +43,12 @@ extension BuddyMood {
         case let .sessionNeedsYou(s): "Needs you: \(s.title)"
         case let .sent(text): text
         case let .error(text): "Error: \(text)"
+        case let .workItem(i): "\(i.urgency == .high ? "Needs you" : "For you"): \(i.title)"
+        case let .workDigest(n): "\(n) things for you"
+        case .workBrief: "Morning brief is ready"
+        case let .workPrep(_, title): "Prep ready: \(title)"
+        case .askThinking: nil
+        case .askAnswer: "Answer ready"
         }
     }
 
@@ -50,6 +62,12 @@ extension BuddyMood {
         case let .sessionNeedsYou(s): "Needs you: \(s.title)"
         case let .sent(text): text
         case let .error(text): "Error: \(text)"
+        case let .workItem(i): "\(i.urgency == .high ? "Needs you" : "For you"): \(i.title)"
+        case let .workDigest(n): "\(n) things for you"
+        case .workBrief: "Morning brief ready"
+        case let .workPrep(_, title): "Prep ready: \(title)"
+        case .askThinking: "Asking Claude"
+        case .askAnswer: "Answer ready"
         }
     }
 }

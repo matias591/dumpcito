@@ -91,6 +91,8 @@ public final class SessionStore: SessionProviding {
             text += "\n\n[Screenshot of my screen saved at \(screenshot.path). Read it before answering.]"
         }
         switch target {
+        case .work:
+            break
         case .session:
             copyToClipboard(text)
         case .newSession(let cwd):

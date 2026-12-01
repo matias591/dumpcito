@@ -70,6 +70,8 @@ public struct CaptureResult: Sendable {
 }
 
 public enum DispatchTarget: Sendable, Hashable {
+    /// Work mode: ask the headless Claude work assistant (no coding session).
+    case work
     case session(id: String)
     case newSession(cwd: String)
 }

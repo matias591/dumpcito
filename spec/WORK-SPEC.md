@@ -1,0 +1,193 @@
+# Work mode spec
+
+Work mode turns Dumpcito into a desk assistant for non-coding work (Support, Sales, Customer Success, anyone). It nudges the user about things that need them in Slack, email, calendar and Salesforce, prepares them for meetings, and answers questions using Confluence, Salesforce and the rest.
+
+Dumpcito holds no credentials. It runs the official Claude Code CLI (`claude -p`) under the user's own Claude login, so it uses exactly the connectors the user's Claude organisation has enabled and the user has connected (claude.ai > Settings > Connectors). Both apps (macOS and Windows) implement this file. The shared data lives in `spec/work/` and both apps ship and test against it, so behaviour stays identical.
+
+Work mode is off by default and independent of the coding-agent hooks. Both can be on.
+
+## Files in spec/work
+
+| File | Purpose |
+| --- | --- |
+| `profiles.json` | Prompt templates and the four teams (support, sales, cs, general). Bundled into both apps. |
+| `scan.schema.json`, `prep.schema.json` | JSON Schemas passed to `claude --json-schema`. Bundled. |
+| `tool-guard-cases.json` | Expected guard decisions. Both test suites must pass every case. |
+| `render-cases.json` | Expected rendered prompts. Both test suites must match byte for byte. |
+| `alert-cases.json` | Alert scenarios. |
+| `schedule-cases.json` | Active hours, backoff and meeting timing cases. |
+
+A user override at `<data>/work/profiles.json` replaces the bundled `profiles.json` when it parses and has `version` 1.
+
+## Paths
+
+`<data>` is `~/Library/Application Support/Dumpcito` on macOS and `%LOCALAPPDATA%\Dumpcito` on Windows. Directories 0700, files 0600 on macOS.
+
+- `<data>/work/run/`: empty working directory for every Claude run (so no project files, CLAUDE.md or settings are picked up).
+- `<data>/work/guard-read.json`, `<data>/work/guard-draft.json`: guard settings, rewritten at every app launch with the current executable path.
+- `<data>/work/settings.json`: user settings (below).
+- `<data>/work/state.json`: seen ids, latest items, meetings, preps, brief, connector status, timestamps, failure count.
+- `<data>/work/work.log`: last 300 lines, one per run: time, kind, model, duration, ok or error, denial count. Never prompt or answer content.
+
+## Settings
+
+```json
+{ "enabled": false, "team": "general", "intervalMinutes": 15, "activeDays": [1,2,3,4,5],
+  "startHour": 8, "endHour": 19, "prepLeadMinutes": 20, "meetingNudgeMinutes": 5,
+  "models": { "scan": "haiku", "prep": "sonnet", "ask": "sonnet" } }
+```
+
+`intervalMinutes` is one of 10, 15, 30, 60. `activeDays` uses ISO weekdays (1 = Monday). Every run counts against the user's Claude plan, which is why scans use Haiku and run only in active hours.
+
+## Finding Claude
+
+Look in order and use the first executable that exists:
+
+- macOS: `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, `~/.claude/local/claude`, then `/bin/zsh -lc 'command -v claude'`.
+- Windows: `%USERPROFILE%\.local\bin\claude.exe`, `%LOCALAPPDATA%\Microsoft\WinGet\Links\claude.exe`, `%LOCALAPPDATA%\Programs\claude\claude.exe`, then `where.exe claude`.
+
+Signed in: `claude auth status --json` exits 0 and has `"loggedIn": true` and `"authMethod": "claude.ai"`. Show `email` and `orgName` so the user can confirm it is the company account. Warn (do not block) when `subscriptionType` is not `team` or `enterprise`.
+
+Install and sign-in open a visible terminal so the user sees what runs:
+
+- macOS: write `<data>/work/run/install-claude.command` (or `sign-in.command`) containing `#!/bin/zsh` plus the command, chmod 700, then `open` it (Terminal runs it; no Automation permission needed). Install: `curl -fsSL https://claude.ai/install.sh | bash`. Sign in: `"<claude path>" auth login --claudeai`.
+- Windows: start `powershell.exe -NoExit -NoProfile -ExecutionPolicy Bypass -Command <cmd>` with `UseShellExecute = true`. Install: `irm https://claude.ai/install.ps1 | iex`. Sign in: `& '<claude path>' auth login --claudeai`.
+
+Afterwards poll every 3 s (up to 10 min) for the binary, then for the signed-in state.
+
+## Running Claude
+
+Every run is one process, no shell:
+
+```
+<claude> -p --model <model> --setting-sources project --settings <guard file>
+         --permission-prompts none --output-format stream-json --verbose
+         [--json-schema <schema JSON, compact, one argument>] [--resume <session id>]
+```
+
+- The prompt goes to **stdin** (UTF-8), then stdin is closed. Never put the prompt in argv.
+- Working directory: `<data>/work/run/`.
+- Environment: inherit, but remove `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`. Any of these silently drops the claude.ai connectors.
+- Never pass `--bare` (it disables connectors). Do not pass `--tools`: it hides the connector tools from tool search.
+- Timeouts: scan 240 s, prep 300 s, ask 300 s. On timeout kill the process tree; the run failed.
+- One scan or prep at a time (queue). An Ask may run alongside.
+- Guard file: scan and prep use `guard-read.json`, ask uses `guard-draft.json`.
+
+Output is one JSON object per line. Use:
+
+- `{"type":"system","subtype":"init", "mcp_servers":[{"name","status"}], ...}`: connector status (below).
+- `{"type":"assistant", "message":{"content":[{"type":"tool_use","name":...}]}}`: optional progress ("Looking in Salesforce…"), from the tool name's server part.
+- The last `{"type":"result", ...}`: `is_error`, `subtype`, `session_id`, `result` (text), `structured_output` (object when `--json-schema` was given), `permission_denials`, `duration_ms`.
+
+A run succeeds when the process exits 0 and the result has `is_error: false`. With a schema, `structured_output` must also be present; if it is missing, try to parse `result` as JSON before failing.
+
+## Tool guard
+
+Guard settings file (`mode` is `read` or `draft`; `command` is the absolute path of the running Dumpcito executable, forward slashes are fine on Windows):
+
+```json
+{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"<exe>","args":["--tool-guard","<mode>"],"timeout":10,"onFailure":"block"}]}]}}
+```
+
+`args` makes Claude Code start the executable directly, with no shell, so paths with spaces work on both platforms. `onFailure: block` plus `--permission-prompts none` means a broken guard blocks tools rather than allowing them.
+
+`Dumpcito --tool-guard <mode>` reads the hook JSON from stdin, takes `tool_name`, and prints exactly one line, then exits 0:
+
+```json
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"Dumpcito work mode: read-only"}}
+```
+
+with `"deny"` where the algorithm says so (reason `"Dumpcito work mode is read-only. Drafts are allowed only when the user asks."`). Unreadable input: deny. It must not start the UI, touch settings, or take more than ~200 ms.
+
+Algorithm, `classify(name, mode)`:
+
+1. `ToolSearch` and `StructuredOutput`: allow.
+2. Anything not starting with `mcp__`: deny (no shell, files, web or agents).
+3. `rest` = name after `mcp__`. `i` = index of the first `__` in `rest`. If `i <= 0` or nothing follows it: deny. `server` = `rest[0..i)`, `tool` = `rest[i+2..]`.
+4. `tokens(s)`: split on every run of characters outside `[A-Za-z0-9]`; inside each piece, split between a lowercase letter or digit and a following uppercase letter; lowercase everything; drop empties. `T = tokens(tool)`, `S = set(tokens(server))`. If `T` is empty: deny.
+5. If `T` has more than one token and `T[0]` is in `S`, drop `T[0]` (`slack_read_channel` on server `claude_ai_Slack` becomes `read, channel`).
+6. Only in `draft` mode, if `T` contains `draft` or `drafts`: deny if `T` contains any of `delete remove trash discard`; deny if `T` contains `send` unless `T` ends with `message, draft`; otherwise allow.
+7. If `T` is exactly `execute, read`: allow.
+8. If any token is in WRITE: deny. WRITE = `create update delete remove send post insert upsert edit write modify move copy share trash archive publish transition assign invite cancel approve reject submit mark unmark apply upload respond reply forward merge trigger execute import restore rename grant revoke pay transfer refund untrash`.
+9. If `T[0]` starts with any of `get list search read find query fetch describe lookup download soql sosl suggest whoami discover count view`: allow.
+10. Deny.
+
+Unknown verbs are denied on purpose. `tool-guard-cases.json` is the test vector.
+
+Prompt injection: messages and emails Claude reads are untrusted. The guard is what keeps a malicious message from making Claude send, post or change anything; prompts never grant more.
+
+## Prompts
+
+`render(templateName, team, vars)`:
+
+1. Take `templates[templateName]` from `profiles.json`.
+2. Replace `{{teamScan}}`, `{{teamPrep}}` and `{{teamPhone}}` with the team's `scan`, `prep` and `phone` strings.
+3. One left-to-right pass replacing every `{{name}}` (`name` = ASCII letters only) with `vars[name]`, or with an empty string when missing. `teamName` defaults to the team's `name`. Replacement values are never scanned again, so a user question containing `{{now}}` stays literal.
+
+Variables: `now` and `since` and `until` and `start` are ISO 8601 with the local UTC offset, seconds precision (`2026-12-01T09:00:00+02:00`). `timezone` is the IANA id (macOS `TimeZone.current.identifier`; Windows `TimeZoneInfo.Local` converted with `TimeZoneInfo.TryConvertWindowsIdToIanaId`, falling back to the Windows id). `render-cases.json` is the test vector.
+
+## Scan
+
+Runs when work mode is enabled, Claude is found and signed in, the time is active, and the scan is due.
+
+- Active: local ISO weekday in `activeDays` and `startHour <= hour < endHour`.
+- Due: no previous attempt, or minutes since the last attempt >= `min(60, intervalMinutes * 2^failures)`, where `failures` counts consecutive failed scans (reset on success). "Check now" ignores both rules.
+- Also run once shortly after launch and after wake from sleep, if active and due.
+- Vars: `now`; `since` = last successful scan time, or `now - 24 h` when there is none, never earlier than `now - 24 h`; `until` = `now + 12 h`; `briefInstruction` = template `briefOn` if no brief has been made on today's local date yet, else `briefOff`.
+- Model `models.scan`, schema `scan.schema.json`, guard `read`.
+- On success: store `items` (replacing the previous list), `meetings`, `brief` (when non-empty, with today's date), `unavailable`, the time; then apply the alert rules.
+
+## Alerts
+
+The store keeps `seen: { id: lastSeen }`.
+
+1. Prune ids whose `lastSeen` is more than 14 days before `now`.
+2. New alertable items: `urgency` high or normal, id not in `seen`. Order high first, then normal, keeping the scan's order within each.
+3. Set `seen[id] = now` for every item in the scan (any urgency).
+4. On the first scan ever processed: if there are new alertable items, show one digest ("N things for you"), never single alerts.
+5. Otherwise up to 3 new alertable items alert one by one; more than 3 become one digest.
+6. Low items never alert; they only show in the list.
+
+`alert-cases.json` is the test vector. An item alert shows the title, `from · source`, the detail if room, and **Open** (opens `url` only if it is `https://`) and dismiss. High urgency uses the amber "needs you" look; normal uses the neutral look. A new non-empty brief shows a "Morning brief" alert that opens the brief.
+
+## Meetings
+
+From the latest scan. Times that do not parse are dropped. Checked every 30 s locally (no Claude call), with `m` = minutes until start:
+
+- Nudge once per meeting id when `0 < m <= meetingNudgeMinutes`: title, time, **Join** (only an `https` `joinUrl`) and **Prep** when a prep exists.
+- Prep once per meeting id (attempted once, even if it fails) when `0 < m <= prepLeadMinutes` and (`external` is true or `attendees.length >= 2`). Template `prep`, vars `now`, `timezone`, `start`, `title`, `meetingId`, `attendees` (joined with ", "). Model `models.prep`, schema `prep.schema.json`, guard `read`. Store `{brief, links}` by meeting id. When ready, show a "Prep ready" alert for that meeting.
+- `schedule-cases.json` (`meetings`) is the test vector.
+
+On macOS the connector meetings feed the existing meeting banner in work mode, replacing the local Calendar source so there are no duplicate banners.
+
+## Ask
+
+The user types (or, on macOS, says) a question. Render template `ask` with `now`, `timezone`, `question`. Model `models.ask`, guard `draft`, no schema. Show progress while it runs and the `result` text when done, with **Copy**, **Follow up** and dismiss. A follow-up sends only the new text with `--resume <session_id>` of the previous answer. Links in the answer open only when `https://`.
+
+## Connector status
+
+From the `init` event of every run, keep the latest status per server name. A server seen as `connected` in any run in the last 24 hours counts as connected. Map servers to the five sources by case-insensitive name match:
+
+| Source | Matches |
+| --- | --- |
+| Slack | `slack` |
+| Email | `gmail`, `outlook`, `microsoft 365` |
+| Calendar | `calendar`, `microsoft 365` |
+| Confluence | `atlassian`, `confluence` |
+| Salesforce | `salesforce` |
+
+Each source is connected, needs sign-in (`needs-auth`), checking (`pending`) or missing. "Connect" opens `https://claude.ai/settings/connectors`. A quick check run (Haiku, prompt `Reply with OK.`, guard `read`) refreshes the status on demand and during setup.
+
+## First-run setup
+
+Shown on first launch when neither work mode nor any coding tool is set up, and from the menu at any time.
+
+1. **What do you use Dumpcito for?** Coding agents (the existing tour) or Work. For Work: pick the team (Support, Sales, Customer Success, Other).
+2. **Connect Claude.** Found and signed in: show email and org. Missing: **Install Claude** (visible terminal, see above). Not signed in: **Sign in** (visible terminal). Poll until done.
+3. **Your connections.** The five sources with their status and **Connect** links; **Check again** runs the quick check.
+4. **On your phone.** Text: install the Claude app (App Store or Google Play) and sign in with the same work account; the same connections work there. For a morning brief on the phone, create a scheduled task in the Claude app (Cowork) with the prompt below, weekdays at 08:00; Claude notifies the phone when it runs. **Copy prompt** copies `render("phoneBrief", team, {})`.
+5. **Done.** Enables work mode and runs the first scan (which shows at most one digest).
+
+## Privacy
+
+Work mode sends prompts through Claude Code to Anthropic and reads the user's connected tools as the user. It stores item titles, details and links, meeting titles and attendees, briefs and preps in `<data>/work/state.json` (owner-only) and deletes preps for meetings that ended more than a day ago. It never stores tokens. Turning work mode off stops all runs; **Clear work data** deletes `state.json` and `work.log`.

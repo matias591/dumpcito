@@ -135,6 +135,7 @@ public struct BuddyRootView: View {
                 TargetPicker(capture: capture,
                              live: model.liveSessions,
                              recent: model.recentSessions,
+                             workOn: model.workOn,
                              onPick: { model.onPick($0) },
                              onDismiss: { model.onDismiss() })
             }

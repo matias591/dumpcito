@@ -10,6 +10,9 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Claude Code's PreToolUse guard: handled before anything WPF/WinForms, one JSON line out, always exit 0.
+        if (args.Contains("--tool-guard")) return WorkCli.ToolGuard(args);
+
         // `Dumpcito.exe --hook --tool <tool>`: the command the AI tools run. Never shows a window, always exits 0.
         if (args.Contains("--hook"))
         {
@@ -18,6 +21,12 @@ public static class Program
             AttentionHook.RunFromStdin(tool);
             return 0;
         }
+
+        if (args.Contains("--work-run")) return WorkCli.WorkRun(args);
+
+        // Run from anywhere else: install to %LOCALAPPDATA%\Dumpcito and start that copy.
+        if (!args.Contains("--no-install") && Environment.GetEnvironmentVariable("DUMPCITO_NO_INSTALL") == null
+            && !SelfInstaller.IsInstalled() && SelfInstaller.InstallAndRelaunch()) return 0;
 
         using var single = new Mutex(true, @"Local\Dumpcito.SingleInstance", out var first);
         if (!first) return 0;

@@ -3,6 +3,7 @@ import Observation
 
 public enum BuddyMenuAction: Sendable {
     case summon, hide, quit, fixCalendar, showTour, connect(AgentTool), disconnect(AgentTool), resetProgress
+    case workCheckNow, workOpenConnectors, workSetup, workClear
 }
 
 /// Everything the menu shows and changes. The app owns persistence and applies each change
@@ -33,6 +34,13 @@ public final class BuddySettings {
     public var activeTools: Set<AgentTool> = []
     /// Tools that look installed on this Mac.
     public var presentTools: Set<AgentTool> = []
+
+    /// Work mode (menu section). The app persists these in the work settings file.
+    public var workOn = false { didSet { if workOn != oldValue { onChange() } } }
+    public var workTeam: WorkTeam = .general { didSet { if workTeam != oldValue { onChange() } } }
+    public var workConnectors: [WorkSource: ConnectorState] = [:]
+    public var workChecking = false
+    public var workClaude: WorkClaudeStatus = .checking
 
     public var onChange: () -> Void = {}
     public var onAction: (BuddyMenuAction) -> Void = { _ in }

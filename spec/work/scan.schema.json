@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "source": { "type": "string", "enum": ["slack", "email", "calendar", "salesforce", "confluence", "jira", "other"] },
+          "title": { "type": "string" },
+          "detail": { "type": "string" },
+          "from": { "type": "string" },
+          "url": { "type": "string" },
+          "urgency": { "type": "string", "enum": ["high", "normal", "low"] },
+          "at": { "type": "string" }
+        },
+        "required": ["id", "source", "title", "urgency"]
+      }
+    },
+    "meetings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "start": { "type": "string" },
+          "end": { "type": "string" },
+          "joinUrl": { "type": "string" },
+          "attendees": { "type": "array", "items": { "type": "string" } },
+          "external": { "type": "boolean" }
+        },
+        "required": ["id", "title", "start", "end"]
+      }
+    },
+    "brief": { "type": "string" },
+    "unavailable": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["items", "meetings", "brief"]
+}

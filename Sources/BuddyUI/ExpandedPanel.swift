@@ -9,6 +9,7 @@ struct ExpandedPanel: View {
 
     @State private var draft = ""
     @State private var chosenTarget: DispatchTarget?
+    @State private var followingUp = false
     @FocusState private var composeFocused: Bool
     @Environment(\.buddyTheme) private var theme
 
@@ -16,23 +17,45 @@ struct ExpandedPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if hasNotice {
-                ToastContent(model: model)
-                    .padding(.leading, 12)
-                    .padding(.trailing, 8)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.fillSelected)
-                    )
-                    .padding(6)
-                Hairline()
+            AutoScroll(maxHeight: model.workOn ? 340 : 400) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if hasNotice {
+                        ToastContent(model: model)
+                            .padding(.leading, 12)
+                            .padding(.trailing, 8)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.fillSelected)
+                            )
+                            .padding(6)
+                        Hairline()
+                    }
+                    meeting
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                    if model.workOn, let id = model.shownPrepID, let prep = model.workPreps[id] {
+                        PrepCard(model: model, prep: prep)
+                    }
+                    Hairline()
+                    if model.workOn {
+                        ForYouSection(model: model).padding(6)
+                        if !model.workBrief.isEmpty {
+                            Hairline()
+                            BriefRow(model: model).padding(.vertical, 2).padding(.horizontal, 6)
+                        }
+                        if !(model.liveSessions.isEmpty && model.recentSessions.isEmpty) {
+                            Hairline()
+                            sessions.padding(6)
+                        }
+                    } else {
+                        sessions.padding(6)
+                    }
+                }
             }
-            meeting
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-            Hairline()
-            sessions
-                .padding(6)
+            if model.workOn, model.ask != .idle {
+                Hairline()
+                AskCard(model: model) { followingUp = true; composeFocused = true }
+            }
             Hairline()
             compose
                 .padding(10)
@@ -44,7 +67,7 @@ struct ExpandedPanel: View {
 
     private var hasNotice: Bool {
         switch model.mood.kind {
-        case .finished, .needsYou, .sent, .error: true
+        case .finished, .needsYou, .sent, .error, .work, .workHigh: true
         default: false
         }
     }
@@ -73,6 +96,7 @@ struct ExpandedPanel: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 8)
+                if model.workOn { prepButton(m) }
                 if m.joinURL != nil {
                     PillButton(title: "Join", prominent: !hasNotice) { model.onJoinMeeting(m) }
                         .accessibilityLabel("Join \(m.title)")
@@ -85,6 +109,17 @@ struct ExpandedPanel: View {
                     .foregroundStyle(theme.ink3)
                 Spacer()
             }
+        }
+    }
+
+    @ViewBuilder private func prepButton(_ m: MeetingEvent) -> some View {
+        if model.workPreps[m.id] != nil {
+            PillButton(title: "Prep") { model.shownPrepID = model.shownPrepID == m.id ? nil : m.id }
+                .accessibilityLabel("Prep for \(m.title)")
+        } else if model.workPrepRunning.contains(m.id) {
+            Text("Preparing\u{2026}").font(BuddyFont.meta).foregroundStyle(theme.ink3)
+        } else {
+            PillButton(title: "Prep") { model.onPrep(m) }.accessibilityLabel("Prepare for \(m.title)")
         }
     }
 
@@ -128,7 +163,7 @@ struct ExpandedPanel: View {
 
     private var compose: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Ask Claude", text: $draft, axis: .vertical)
+            TextField(followingUp ? "Follow up" : "Ask Claude", text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(BuddyFont.body)
                 .foregroundStyle(theme.ink)
@@ -147,7 +182,7 @@ struct ExpandedPanel: View {
                         .strokeBorder(composeFocused ? theme.ink3 : Color.clear, lineWidth: 1)
                 )
                 .animation(Motion.selection, value: composeFocused)
-                .accessibilityLabel("Prompt")
+                .accessibilityLabel(followingUp ? "Follow up" : "Ask Claude")
 
             HStack(spacing: 6) {
                 targetMenu
@@ -164,6 +199,11 @@ struct ExpandedPanel: View {
             var items: [TargetMenuButton.Item] = []
             let showingRecent = model.liveSessions.isEmpty
             let sessions = showingRecent ? model.recentSessions : model.liveSessions
+            if model.workOn {
+                items.append(.header("Work"))
+                items.append(.option("Ask Claude (work)", checked: current == .work) { chosenTarget = .work })
+                items.append(.separator)
+            }
             if !sessions.isEmpty {
                 items.append(.header(showingRecent ? "Recent" : "Live"))
                 for s in sessions {
@@ -189,8 +229,10 @@ struct ExpandedPanel: View {
 
     /// The chosen target if it still exists, else the most recent live session, else New session.
     private var target: DispatchTarget {
+        if model.workOn, chosenTarget == nil || chosenTarget == .work { return .work }
         if let chosenTarget {
             switch chosenTarget {
+            case .work: break
             case .newSession: return chosenTarget
             case let .session(id):
                 if session(id) != nil { return chosenTarget }
@@ -202,6 +244,7 @@ struct ExpandedPanel: View {
 
     private var targetTitle: String {
         switch target {
+        case .work: "Ask Claude (work)"
         case .newSession: "New session"
         case let .session(id): session(id)?.title ?? "Session"
         }
@@ -214,7 +257,13 @@ struct ExpandedPanel: View {
     private func send() {
         let text = trimmedDraft
         guard !text.isEmpty else { return }
-        composeBridge.onCompose(text, target)
+        if followingUp, model.workOn, case .answer = model.ask {
+            followingUp = false
+            model.onFollowUp(text)
+        } else {
+            followingUp = false
+            composeBridge.onCompose(text, target)
+        }
         draft = ""
     }
 }

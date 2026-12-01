@@ -1,0 +1,55 @@
+{
+  "note": "Alert rules from spec/WORK-SPEC.md (Alerts). Each scenario starts from an empty store; steps run in order on the same store. `firstEver` is derived: true until one scan has been processed.",
+  "scenarios": [
+    {
+      "name": "first scan ever shows one digest, never single alerts",
+      "steps": [
+        { "now": "2026-12-01T09:00:00Z", "items": [
+            { "id": "slack:a", "urgency": "high" }, { "id": "email:b", "urgency": "normal" }, { "id": "sf:c", "urgency": "low" } ],
+          "expect": { "alerts": [], "digest": 2 } }
+      ]
+    },
+    {
+      "name": "first scan with only low items is silent",
+      "steps": [
+        { "now": "2026-12-01T09:00:00Z", "items": [ { "id": "sf:c", "urgency": "low" } ], "expect": { "alerts": [], "digest": null } }
+      ]
+    },
+    {
+      "name": "new items alert once, high before normal, low never",
+      "steps": [
+        { "now": "2026-12-01T09:00:00Z", "items": [ { "id": "slack:a", "urgency": "normal" } ], "expect": { "alerts": [], "digest": 1 } },
+        { "now": "2026-12-01T09:15:00Z", "items": [
+            { "id": "slack:a", "urgency": "normal" }, { "id": "email:n", "urgency": "normal" }, { "id": "slack:h", "urgency": "high" }, { "id": "sf:l", "urgency": "low" } ],
+          "expect": { "alerts": ["slack:h", "email:n"], "digest": null } },
+        { "now": "2026-12-01T09:30:00Z", "items": [ { "id": "email:n", "urgency": "high" }, { "id": "slack:h", "urgency": "high" } ],
+          "expect": { "alerts": [], "digest": null } }
+      ]
+    },
+    {
+      "name": "more than three new alertable items become one digest",
+      "steps": [
+        { "now": "2026-12-01T09:00:00Z", "items": [], "expect": { "alerts": [], "digest": null } },
+        { "now": "2026-12-01T09:15:00Z", "items": [
+            { "id": "a", "urgency": "normal" }, { "id": "b", "urgency": "normal" }, { "id": "c", "urgency": "high" }, { "id": "d", "urgency": "normal" }, { "id": "e", "urgency": "low" } ],
+          "expect": { "alerts": [], "digest": 4 } }
+      ]
+    },
+    {
+      "name": "exactly three new items alert one by one",
+      "steps": [
+        { "now": "2026-12-01T09:00:00Z", "items": [], "expect": { "alerts": [], "digest": null } },
+        { "now": "2026-12-01T09:15:00Z", "items": [ { "id": "a", "urgency": "normal" }, { "id": "b", "urgency": "high" }, { "id": "c", "urgency": "normal" } ],
+          "expect": { "alerts": ["b", "a", "c"], "digest": null } }
+      ]
+    },
+    {
+      "name": "seen ids expire after 14 days and can alert again",
+      "steps": [
+        { "now": "2026-12-01T09:00:00Z", "items": [ { "id": "x", "urgency": "normal" } ], "expect": { "alerts": [], "digest": 1 } },
+        { "now": "2026-12-14T09:00:00Z", "items": [ { "id": "x", "urgency": "normal" } ], "expect": { "alerts": [], "digest": null } },
+        { "now": "2026-12-29T09:00:01Z", "items": [ { "id": "x", "urgency": "normal" } ], "expect": { "alerts": ["x"], "digest": null } }
+      ]
+    }
+  ]
+}

@@ -159,6 +159,10 @@ final class PixelEngine: SkinEngine {
         case .needsYou: return .needs
         case .sent: return .sent
         case .error: return .error
+        case .work: return .meeting
+        case .workHigh: return .needs
+        case .askThinking: return .thinking
+        case .askAnswer: return .finished
         }
     }
 

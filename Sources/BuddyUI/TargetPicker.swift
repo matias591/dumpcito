@@ -8,6 +8,7 @@ struct TargetPicker: View {
     let capture: CaptureResult
     let live: [AgentSession]
     let recent: [AgentSession]
+    var workOn = false
     let onPick: (DispatchTarget) -> Void
     let onDismiss: () -> Void
 
@@ -22,12 +23,14 @@ struct TargetPicker: View {
         case label(String)
         case session(AgentSession, index: Int, dormant: Bool)
         case newSession(cwd: String, index: Int)
+        case work(index: Int)
 
         var id: String {
             switch self {
             case let .label(text): "label-\(text)"
             case let .session(s, _, _): "s-\(s.id)"
             case .newSession: "new"
+            case .work: "work"
             }
         }
 
@@ -40,26 +43,31 @@ struct TargetPicker: View {
     private var newCwd: String { Fmt.defaultNewSessionCwd(live: live, recent: recent) }
 
     /// Selectable targets in display order.
+    private var offset: Int { workOn ? 1 : 0 }
+
     private var targets: [DispatchTarget] {
+        let head: [DispatchTarget] = workOn ? [.work] : []
         if live.isEmpty {
-            return [.newSession(cwd: newCwd)] + recent.map { .session(id: $0.id) }
+            return head + [.newSession(cwd: newCwd)] + recent.map { .session(id: $0.id) }
         }
-        return live.map { .session(id: $0.id) } + [.newSession(cwd: newCwd)]
+        return head + live.map { .session(id: $0.id) } + [.newSession(cwd: newCwd)]
     }
 
     private var rows: [Row] {
         var out: [Row] = []
+        let o = offset
+        if workOn { out.append(.work(index: 0)) }
         if live.isEmpty {
             out.append(.label("No live sessions"))
-            out.append(.newSession(cwd: newCwd, index: 0))
+            out.append(.newSession(cwd: newCwd, index: o))
             if !recent.isEmpty {
                 out.append(.label("Recent"))
-                for (i, s) in recent.enumerated() { out.append(.session(s, index: i + 1, dormant: true)) }
+                for (i, s) in recent.enumerated() { out.append(.session(s, index: i + 1 + o, dormant: true)) }
             }
         } else {
             out.append(.label("Live"))
-            for (i, s) in live.enumerated() { out.append(.session(s, index: i, dormant: false)) }
-            out.append(.newSession(cwd: newCwd, index: live.count))
+            for (i, s) in live.enumerated() { out.append(.session(s, index: i + o, dormant: false)) }
+            out.append(.newSession(cwd: newCwd, index: live.count + o))
         }
         return out
     }
@@ -171,6 +179,13 @@ struct TargetPicker: View {
             .buttonStyle(.plain)
             .onHover { if $0 { selection = index } }
             .accessibilityAddTraits(index == selection ? .isSelected : [])
+        case let .work(index):
+            Button { pick(index) } label: {
+                WorkTargetRow(highlighted: index == selection, showsReturnKey: index == selection)
+            }
+            .buttonStyle(.plain)
+            .onHover { if $0 { selection = index } }
+            .accessibilityAddTraits(index == selection ? .isSelected : [])
         case let .newSession(cwd, index):
             Button { pick(index) } label: {
                 NewSessionRow(cwd: cwd, highlighted: index == selection, showsReturnKey: index == selection)
@@ -186,6 +201,7 @@ struct TargetPicker: View {
         case .label: nil
         case let .session(_, i, _): i
         case let .newSession(_, i): i
+        case let .work(i): i
         }
     }
 

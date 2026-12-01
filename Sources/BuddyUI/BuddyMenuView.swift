@@ -32,6 +32,8 @@ public struct BuddyMenuView: View {
             }
             SwitchRow(title: "Launch at login", isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
             Divider().overlay(theme.hairline).padding(.vertical, 6)
+            workSection
+            Divider().overlay(theme.hairline).padding(.vertical, 6)
             ActionRow(title: "Bring Dumpcito here") { fire(.summon) }
             ForEach(AgentTool.allCases, id: \.self) { tool in
                 let connected = settings.connectedTools.contains(tool)
@@ -53,6 +55,32 @@ public struct BuddyMenuView: View {
         .padding(16)
         .environment(\.buddyTheme, theme)
         .animation(Motion.selection, value: settings.skin)
+    }
+
+    private var theme: Theme { Theme(isDark: colorScheme == .dark, highContrast: contrast == .increased) }
+
+    @ViewBuilder private var workSection: some View {
+        SwitchRow(title: "Work assistant", detail: workDetail, isOn: Binding(get: { settings.workOn }, set: { settings.workOn = $0 }))
+        if settings.workOn {
+            TeamChips(team: Binding(get: { settings.workTeam }, set: { settings.workTeam = $0 }))
+            ActionRow(title: settings.workChecking ? "Checking\u{2026}" : "Check now", enabled: !settings.workChecking) { fire(.workCheckNow) }
+            Text("Connections").font(BuddyFont.label).textCase(.uppercase).tracking(0.6).foregroundStyle(theme.ink3)
+                .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 2)
+            ForEach(WorkSource.allCases, id: \.self) { source in
+                ConnectionRow(name: source.displayName, state: settings.workConnectors[source] ?? .pending) { fire(.workOpenConnectors) }
+            }
+        }
+        ActionRow(title: "Set up\u{2026}") { fire(.workSetup) }
+        if settings.workOn { ActionRow(title: "Clear work data", detail: "Deletes saved items, briefs and the run log", muted: true) { fire(.workClear) } }
+    }
+
+    private var workDetail: String {
+        switch settings.workClaude {
+        case .checking: return "Claude, under your own login"
+        case .missing: return "Claude is not installed. Open Set up"
+        case .signedOut: return "Claude is not signed in. Open Set up"
+        case let .signedIn(email, org, _): return org.isEmpty ? email : "\(email) \u{00B7} \(org)"
+        }
     }
 
     private var awakeDetail: String {
@@ -106,6 +134,75 @@ private struct SkinTile: View {
         .onHover { hovering = $0 }
         .accessibilityLabel("\(skin.displayName) skin")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct TeamChips: View {
+    @Binding var team: WorkTeam
+    @Environment(\.buddyTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Team").font(BuddyFont.meta).foregroundStyle(theme.ink3)
+            ForEach(WorkTeam.allCases, id: \.self) { t in
+                Button { team = t } label: {
+                    Text(t == .cs ? "CS" : t.displayName).font(BuddyFont.label)
+                        .foregroundStyle(team == t ? theme.ink : theme.ink2)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(team == t ? theme.fillSelected : .clear))
+                        .overlay(Capsule().strokeBorder(team == t ? theme.ink.opacity(0.5) : theme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.displayName)
+                .accessibilityAddTraits(team == t ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 10).padding(.bottom, 4)
+    }
+}
+
+private struct ConnectionRow: View {
+    let name: String
+    let state: ConnectorState
+    let action: () -> Void
+    @Environment(\.buddyTheme) private var theme
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                ConnectionMark(state: state)
+                Text(name).font(BuddyFont.body).foregroundStyle(theme.ink)
+                Spacer(minLength: 6)
+                Text(state.label).font(BuddyFont.meta).foregroundStyle(theme.ink3)
+            }
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? theme.fillHover : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel("\(name), \(state.label)")
+        .accessibilityHint("Opens your Claude connector settings")
+    }
+}
+
+/// connected = solid dot, needs sign-in = hollow ring, checking = dash, missing = grey dot. Amber is reserved for needs-you.
+struct ConnectionMark: View {
+    let state: ConnectorState
+    @Environment(\.buddyTheme) private var theme
+
+    var body: some View {
+        Group {
+            switch state {
+            case .connected: Circle().fill(theme.ink)
+            case .needsAuth: Circle().strokeBorder(theme.ink, lineWidth: 1.4)
+            case .pending: RoundedRectangle(cornerRadius: 1).fill(theme.ink.opacity(0.36)).frame(height: 1.5)
+            case .missing: Circle().fill(theme.ink.opacity(0.22))
+            }
+        }
+        .frame(width: 8, height: 8)
+        .accessibilityHidden(true)
     }
 }
 

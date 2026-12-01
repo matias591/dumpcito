@@ -103,6 +103,28 @@ private struct Stage: View {
     }
 
     var body: some View {
+        if state.isSetup { setup } else { buddy }
+    }
+
+    /// The setup window at 0.7 scale so it fits the tile.
+    private var setup: some View {
+        let settings = state.makeSettings()
+        return Group {
+            if state == .setupPurpose {
+                SetupFlowView(settings: settings,
+                              tourActions: OnboardingActions(connectTool: { _ in true }, refreshTools: {}, allowCalendar: { true }, allowVoice: { true }, finish: {}),
+                              workActions: WorkSetupActions(), start: .choose)
+            } else {
+                SetupShell(settings: settings, step: state.setupStep)
+            }
+        }
+        .frame(width: OnboardingView.size.width, height: OnboardingView.size.height)
+        .scaleEffect(0.7)
+        .frame(width: 372, height: 600)
+        .background(Color(white: backdrop == .dark ? 0.10 : 0.95))
+    }
+
+    private var buddy: some View {
         BuddyRootView(model: model, composeBridge: bridge)
             .buddyMaterialBlending(.withinWindow)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -161,4 +183,15 @@ private struct FakeDesktop: View {
         "Error budget remaining this quarter: 82 percent",
         "Lorem ipsum dolor sit amet, consectetur adipiscing elit",
     ]
+}
+
+
+/// Gallery only: one setup step on the setup window's own surface.
+private struct SetupShell: View {
+    let settings: BuddySettings
+    let step: WorkSetupStep
+
+    var body: some View {
+        WorkSetupPreview(settings: settings, step: step)
+    }
 }

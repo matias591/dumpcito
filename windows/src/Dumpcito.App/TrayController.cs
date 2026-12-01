@@ -5,6 +5,7 @@ using System.Linq;
 using System.Media;
 using System.Windows.Threading;
 using Dumpcito.Core;
+using Dumpcito.Core.Work;
 using Forms = System.Windows.Forms;
 
 namespace Dumpcito.App;
@@ -19,6 +20,8 @@ public sealed class TrayController : IDisposable
     readonly AgentConnector connector = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     ConnectWindow? connectWindow;
+    SetupWindow? setupWindow;
+    WorkHost? work;
 
     public TrayController(System.Windows.Application app) => this.app = app;
 
@@ -30,13 +33,15 @@ public sealed class TrayController : IDisposable
         icon.Visible = true;
         icon.ContextMenuStrip = new Forms.ContextMenuStrip();
         icon.ContextMenuStrip.Opening += (_, _) => BuildMenu();
-        icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) ShowConnect(); };
+        work = new WorkHost(app.Dispatcher);
+        try { work.Start(); } catch { }
+        icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) { if (work!.Enabled) work.TogglePanel(); else ShowConnect(); } };
         timer.Tick += (_, _) => Poll();
         timer.Start();
         Poll(); // priming poll: existing sessions never alert at startup
 
-        // First run: nothing is connected yet, so open the checklist.
-        if (connector.Status().All(s => !s.Connected)) ShowConnect();
+        // First run: nothing is set up (no work mode, no coding tool), so open the setup.
+        if (!work.Enabled && connector.Status().All(s => !s.Connected)) ShowSetup();
     }
 
     void Poll()
@@ -57,6 +62,8 @@ public sealed class TrayController : IDisposable
     {
         var menu = icon.ContextMenuStrip!;
         menu.Items.Clear();
+        AddWorkItems(menu);
+        menu.Items.Add(new Forms.ToolStripSeparator());
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var live = store.ReadAll().Where(r => !EventDetector.IsStale(r, now) || r.State is HookState.Done)
             .OrderByDescending(r => r.Touched).Take(6).ToList();
@@ -74,6 +81,50 @@ public sealed class TrayController : IDisposable
         menu.Items.Add(login);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Quit Dumpcito", null, (_, _) => { icon.Visible = false; app.Shutdown(); });
+    }
+
+    void AddWorkItems(Forms.ContextMenuStrip menu)
+    {
+        var w = work!;
+        var on = new Forms.ToolStripMenuItem("Work assistant") { Checked = w.Enabled };
+        on.Click += (_, _) =>
+        {
+            if (!w.Enabled && (w.Engine.ClaudePath == null || w.Engine.Auth is not { SignedIn: true })) { ShowSetup(); return; }
+            w.SetEnabled(!w.Enabled);
+        };
+        menu.Items.Add(on);
+
+        var team = new Forms.ToolStripMenuItem("Team");
+        foreach (var (id, name) in new[] { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("general", "Other") })
+        {
+            var item = new Forms.ToolStripMenuItem(name) { Checked = w.Engine.Settings.Team == id };
+            item.Click += (_, _) => w.SetTeam(id);
+            team.DropDownItems.Add(item);
+        }
+        menu.Items.Add(team);
+
+        menu.Items.Add("Check now", null, (_, _) => w.CheckNow());
+
+        var conns = new Forms.ToolStripMenuItem("Connections");
+        foreach (var s in Enum.GetValues<WorkSource>())
+            conns.DropDownItems.Add($"{ConnectorStatus.Label(s)}: {ConnectorStatus.Describe(w.Engine.StatusOf(s))}", null, (_, _) => Ui.OpenUrl(ConnectorStatus.ConnectorsUrl));
+        menu.Items.Add(conns);
+
+        menu.Items.Add("Set up…", null, (_, _) => ShowSetup());
+        menu.Items.Add("Clear work data", null, (_, _) =>
+        {
+            var r = System.Windows.MessageBox.Show("Delete the saved work items, meetings, briefs and the run log?", "Dumpcito", System.Windows.MessageBoxButton.OKCancel);
+            if (r == System.Windows.MessageBoxResult.OK) w.ClearData();
+        });
+    }
+
+    void ShowSetup()
+    {
+        if (setupWindow is { IsLoaded: true }) { setupWindow.Activate(); return; }
+        setupWindow = new SetupWindow(work!, ShowConnect);
+        setupWindow.Closed += (_, _) => setupWindow = null;
+        setupWindow.Show();
+        setupWindow.Activate();
     }
 
     static string Trim(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
@@ -102,5 +153,5 @@ public sealed class TrayController : IDisposable
         return Icon.FromHandle(bmp.GetHicon());
     }
 
-    public void Dispose() { timer.Stop(); icon.Visible = false; icon.Dispose(); }
+    public void Dispose() { timer.Stop(); work?.Dispose(); icon.Visible = false; icon.Dispose(); }
 }

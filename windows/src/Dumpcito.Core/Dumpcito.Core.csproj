@@ -5,4 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Single source of truth: spec/work. Linked, never copied. -->
+    <EmbeddedResource Include="..\..\..\spec\work\profiles.json" LogicalName="work.profiles.json" />
+    <EmbeddedResource Include="..\..\..\spec\work\scan.schema.json" LogicalName="work.scan.schema.json" />
+    <EmbeddedResource Include="..\..\..\spec\work\prep.schema.json" LogicalName="work.prep.schema.json" />
+  </ItemGroup>
 </Project>

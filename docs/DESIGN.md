@@ -108,3 +108,14 @@ characterSize 56, outerPadding 16, stackSpacing 10, bubbleMaxWidth 320, panelWid
 `swift build --product BuddyUIGallery --scratch-path .build-ui && .build-ui/debug/BuddyUIGallery`
 
 The gallery shows every state in dark appearance on a dark desktop, dark appearance on a light desktop, and light appearance on a light desktop. It has a sidebar, a scripted live demo and a cycle toggle. `--shoot DIR` writes one PNG per state (see `docs/shots/`). `--film DIR` captures frame bursts of the demo's transitions. `--state <rawValue>` opens on a single state.
+
+## Work mode surfaces
+
+Work mode (spec/WORK-SPEC.md) adds surfaces in the same language. Amber still marks only needs-you.
+
+- Moods: `workItem` (high urgency = needs-you look: amber ring, "NEEDS YOU", Open is primary; normal = grey dot, "FOR YOU"), `workDigest` ("N things for you", Show), `workBrief` ("Morning brief", Open), `workPrep` ("Prep ready", Open), `askThinking` (working dot plus one progress line such as "Looking in Salesforce..."), `askAnswer` (text, Copy, dismiss). Skins map them to the existing meeting, needs, thinking and finished poses. The UI never dismisses them; the app owns timeouts, and an answer stays until dismissed.
+- Panel in work mode: NEXT (Prep and Join), optional prep card, FOR YOU (rows 44 pt: urgency marker, title, "from - source - age"; high = amber ring, normal = solid dot, low = dash; click opens https links only), Morning brief row that expands, an Ask card (progress or answer with Copy, Follow up, dismiss), then the compose field "Ask Claude" with target "Ask Claude (work)". The upper part scrolls past 340 pt so compose stays pinned.
+- Picker: "Ask Claude (work)" is the first row when work mode is on.
+- Menu: Work assistant switch, Team chips, Check now, Connections (solid dot connected, hollow ring needs sign-in, dash checking, faint dot missing), Set up, Clear work data.
+- Setup: "What do you use Dumpcito for?" (Coding agents opens the tour, Work opens team, Connect Claude, connections, phone, done), in the onboarding window style.
+- Gallery states: workItemHigh, workItemNormal, workDigest, workBrief, workPrep, askThinking, askAnswer, forYouPanel, forYouPanelPrep, forYouPanelAsk, forYouEmpty, pickerWork, setup*.

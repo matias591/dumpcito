@@ -121,6 +121,10 @@ final class PocketEngine: SkinEngine {
         case .needsYou: return .needs
         case .sent: return .sent
         case .error: return .error
+        case .work: return .meeting
+        case .workHigh: return .needs
+        case .askThinking: return .idle
+        case .askAnswer: return .finished
         }
     }
 

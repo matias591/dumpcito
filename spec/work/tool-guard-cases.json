@@ -1,0 +1,945 @@
+{
+ "note": "Generated from the reference algorithm in spec/WORK-SPEC.md (Tool guard). Both apps must match every case.",
+ "cases": [
+  {
+   "tool": "ToolSearch",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "ToolSearch",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "StructuredOutput",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "StructuredOutput",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "Bash",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "Bash",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "Read",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "Read",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "Write",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "Write",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "Edit",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "Edit",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "WebFetch",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "WebFetch",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "WebSearch",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "WebSearch",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "Agent",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "Agent",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "Skill",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "Skill",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "Artifact",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "Artifact",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp____x",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp____x",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_read_channel",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_read_channel",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_read_thread",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_read_thread",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_search_public_and_private",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_search_public_and_private",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_search_users",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_search_users",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_list_user_channels",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_list_user_channels",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_get_reactions",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_get_reactions",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_read_user_profile",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_read_user_profile",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_send_message",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_send_message",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_send_message_draft",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_send_message_draft",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_schedule_message",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_schedule_message",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_add_reaction",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_add_reaction",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_create_canvas",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_create_canvas",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_update_canvas",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_update_canvas",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_get_file_upload_url",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_get_file_upload_url",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_complete_file_upload",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Slack__slack_complete_file_upload",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__search_threads",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__search_threads",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__get_thread",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__get_thread",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__get_message",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__get_message",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__list_labels",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__list_labels",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__list_drafts",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__list_drafts",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__get_draft",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__get_draft",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__download_gmail_attachment",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__download_gmail_attachment",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__send_message",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__send_message",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__reply",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__reply",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__forward",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__forward",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__create_draft",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__create_draft",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__update_draft",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__update_draft",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__delete_draft",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__delete_draft",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__send_draft",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__send_draft",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__trash_thread",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__trash_thread",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__label_message",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__label_message",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__create_label",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__create_label",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__mark_thread_spam",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__mark_thread_spam",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__apply_sensitive_message_label",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Gmail__apply_sensitive_message_label",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__list_events",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__list_events",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__get_event",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__get_event",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__search_events",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__search_events",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__list_calendars",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__list_calendars",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__suggest_time",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__suggest_time",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__create_event",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__create_event",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__update_event",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__update_event",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__delete_event",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__delete_event",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__respond_to_event",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Calendar__respond_to_event",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__search_files",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__search_files",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__read_file_content",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__read_file_content",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__download_file_content",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__download_file_content",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__get_file_metadata",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__get_file_metadata",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__list_recent_files",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__list_recent_files",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__create_file",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__create_file",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__copy_file",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__copy_file",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__update_file",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__update_file",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__trash_file",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__trash_file",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__share_file",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__share_file",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__request_access",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Google_Drive__request_access",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__searchConfluence",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__searchConfluence",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__getConfluenceContent",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__getConfluenceContent",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__getJiraIssue",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__getJiraIssue",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__search",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__search",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__discover",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__discover",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__executeRead",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__executeRead",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__atlassianUserInfo",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__atlassianUserInfo",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__createConfluenceContent",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__createConfluenceContent",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__updateConfluenceContent",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__updateConfluenceContent",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__createJiraIssue",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__createJiraIssue",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__addOrEditJiraIssueComment",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__addOrEditJiraIssueComment",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__executeWrite",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__executeWrite",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__executeDestructive",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__executeDestructive",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__showConfluenceEditor",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Atlassian_MCP__showConfluenceEditor",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__soqlQueryplatform_sobject_reads",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__soqlQueryplatform_sobject_reads",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__findplatform_sobject_reads",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__findplatform_sobject_reads",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__getObjectSchemaplatform_sobject_reads",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__getObjectSchemaplatform_sobject_reads",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__getUserInfoplatform_sobject_reads",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__getUserInfoplatform_sobject_reads",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__listRecentSobjectRecordsplatform_sobject_reads",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_SalesforceMCP__listRecentSobjectRecordsplatform_sobject_reads",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__example__getOrCreateRecord",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__example__getOrCreateRecord",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__example__find_or_delete",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__example__find_or_delete",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__example__updateRecord",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__example__updateRecord",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__example__run_report",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__example__run_report",
+   "mode": "draft",
+   "expected": "deny"
+  }
+ ]
+}

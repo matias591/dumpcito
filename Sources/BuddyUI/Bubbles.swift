@@ -137,6 +137,8 @@ struct ToastContent: View {
             MeetingNudge(meeting: meeting,
                          onJoin: { model.onJoinMeeting(meeting) },
                          onDismiss: { model.onDismiss() })
+        case .workItem, .workDigest, .workBrief, .workPrep, .askThinking, .askAnswer:
+            WorkToastContent(model: model)
         default:
             EmptyView()
         }

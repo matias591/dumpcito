@@ -1,4 +1,5 @@
 import BuddyCore
+import BuddyUI
 import Foundation
 
 enum GalleryState: String, CaseIterable, Identifiable {
@@ -18,6 +19,25 @@ enum GalleryState: String, CaseIterable, Identifiable {
     case expanded
     case expandedNotice
     case expandedEmpty
+    case workItemHigh
+    case workItemNormal
+    case workDigest
+    case workBrief
+    case workPrep
+    case askThinking
+    case askAnswer
+    case forYouPanel
+    case forYouPanelPrep
+    case forYouPanelAsk
+    case forYouEmpty
+    case pickerWork
+    case setupPurpose
+    case setupTeam
+    case setupClaudeMissing
+    case setupClaudeSignedIn
+    case setupConnections
+    case setupPhone
+    case setupDone
 
     var id: String { rawValue }
 
@@ -39,6 +59,47 @@ enum GalleryState: String, CaseIterable, Identifiable {
         case .expanded: "Expanded panel"
         case .expandedNotice: "Expanded with notice"
         case .expandedEmpty: "Expanded, nothing going on"
+        case .workItemHigh: "Work item, needs you (high)"
+        case .workItemNormal: "Work item, for you (normal)"
+        case .workDigest: "Work digest, N things for you"
+        case .workBrief: "Morning brief ready"
+        case .workPrep: "Prep ready"
+        case .askThinking: "Ask Claude, thinking"
+        case .askAnswer: "Ask Claude, answer (collapsed)"
+        case .forYouPanel: "Panel: NEXT, FOR YOU, brief"
+        case .forYouPanelPrep: "Panel with meeting prep open"
+        case .forYouPanelAsk: "Panel with Ask answer"
+        case .forYouEmpty: "Panel: nothing needs you"
+        case .pickerWork: "Picker with Ask Claude (work)"
+        case .setupPurpose: "Setup: what do you use it for"
+        case .setupTeam: "Setup: team"
+        case .setupClaudeMissing: "Setup: Claude not installed"
+        case .setupClaudeSignedIn: "Setup: Claude signed in"
+        case .setupConnections: "Setup: connections"
+        case .setupPhone: "Setup: phone"
+        case .setupDone: "Setup: done"
+        }
+    }
+
+    /// Setup states draw the setup window instead of the buddy.
+    var isSetup: Bool { rawValue.hasPrefix("setup") }
+
+    @MainActor func makeSettings() -> BuddySettings {
+        let s = BuddySettings()
+        s.workClaude = self == .setupClaudeMissing ? .missing
+            : .signedIn(email: "dana@example.com", org: "Example Co", warning: nil)
+        s.workConnectors = [.slack: .connected, .email: .connected, .calendar: .connected, .confluence: .needsAuth, .salesforce: .missing]
+        s.workTeam = .support
+        return s
+    }
+
+    var setupStep: WorkSetupStep {
+        switch self {
+        case .setupClaudeMissing, .setupClaudeSignedIn: .claude
+        case .setupConnections: .connections
+        case .setupPhone: .phone
+        case .setupDone: .done
+        default: .team
         }
     }
 
@@ -85,6 +146,34 @@ enum GalleryState: String, CaseIterable, Identifiable {
             m.liveSessions = []
             m.recentSessions = []
             m.nextMeeting = nil
+        case .workItemHigh:
+            Fake.work(m); m.mood = .workItem(Fake.items[0])
+        case .workItemNormal:
+            Fake.work(m); m.mood = .workItem(Fake.items[1])
+        case .workDigest:
+            Fake.work(m); m.mood = .workDigest(5)
+        case .workBrief:
+            Fake.work(m); m.mood = .workBrief(Fake.brief)
+        case .workPrep:
+            Fake.work(m); m.mood = .workPrep(meetingID: "m1", title: "Design review: Dumpcito")
+        case .askThinking:
+            Fake.work(m); m.ask = .thinking(progress: "Looking in Salesforce\u{2026}"); m.mood = .askThinking("Looking in Salesforce\u{2026}")
+        case .askAnswer:
+            Fake.work(m); m.ask = .answer(text: Fake.answer); m.mood = .askAnswer(Fake.answer)
+        case .forYouPanel:
+            Fake.work(m); m.expanded = true
+        case .forYouPanelPrep:
+            Fake.work(m); m.expanded = true; m.shownPrepID = "m1"
+        case .forYouPanelAsk:
+            Fake.work(m); m.expanded = true; m.workBriefOpen = false
+            m.ask = .answer(text: Fake.answer); m.mood = .askAnswer(Fake.answer)
+        case .forYouEmpty:
+            Fake.work(m); m.expanded = true; m.workItems = []; m.workBrief = ""
+        case .pickerWork:
+            Fake.work(m)
+            m.mood = .choosingTarget(CaptureResult(screenshotURL: nil, transcript: "What is the latest on case 00012345?"))
+        case .setupPurpose, .setupTeam, .setupClaudeMissing, .setupClaudeSignedIn, .setupConnections, .setupPhone, .setupDone:
+            break
         }
         Fake.wireCallbacks(m)
         return m
@@ -123,6 +212,33 @@ enum Fake {
                       lastActivity: Date().addingTimeInterval(-260_000)),
     ]
 
+    static let items: [WorkItem] = [
+        WorkItem(id: "i1", source: "salesforce", title: "Case 00012345: MV Ocean RMA ETA is overdue", detail: "Customer replied 3 hours ago and is waiting on a shipping date.",
+                 from: "Dana Levi", url: "https://example.my.salesforce.com/500", urgency: .high, at: Date().addingTimeInterval(-3 * 3600)),
+        WorkItem(id: "i2", source: "slack", title: "Noam asks if the renewal quote is final", detail: "Thread in #deal-desk, two replies.",
+                 from: "Noam", url: "https://example.slack.com/archives/C1/p1", urgency: .normal, at: Date().addingTimeInterval(-40 * 60)),
+        WorkItem(id: "i3", source: "email", title: "Port agent needs the crew list before Friday", detail: "",
+                 from: "Marta Silva", url: "https://mail.google.com/mail/u/0/#inbox/abc", urgency: .normal, at: Date().addingTimeInterval(-5 * 3600)),
+        WorkItem(id: "i4", source: "confluence", title: "Onboarding checklist was updated", detail: "", from: "Wiki", url: "", urgency: .low, at: Date().addingTimeInterval(-26 * 3600)),
+    ]
+
+    static let brief = "09:30 Design review: Dumpcito (prep: 2 open comments)\n11:00 Renewal call with Acme Marine\nOpen: MV Ocean RMA ETA, renewal quote for Noam, crew list for Marta.\nDue today: Q4 account review notes."
+
+    static let answer = "Case 00012345 is open, owner Dana Levi, status Waiting on us. The RMA unit shipped Monday and the carrier shows delivery on Thursday.\nLast customer email: 3 hours ago, asking for the ETA.\nhttps://example.my.salesforce.com/500"
+
+    static let prep = WorkPrep(brief: "Dana Levi: owner of the Acme account, open renewal for 12 vessels.\nOpen issue: RMA for MV Ocean, ETA asked twice.\nTalking points: confirm ETA, renewal timing, crew list.",
+                               links: [WorkLink(title: "Acme Marine account", url: "https://example.my.salesforce.com/001"),
+                                       WorkLink(title: "RMA process", url: "https://example.atlassian.net/wiki/rma")])
+
+    @MainActor static func work(_ m: BuddyModel) {
+        m.workOn = true
+        m.workItems = items
+        m.workBrief = brief
+        m.workPreps = ["m1": prep]
+        m.liveSessions = []
+        m.recentSessions = []
+    }
+
     static func meeting() -> MeetingEvent {
         MeetingEvent(id: "m1", title: "Design review: Dumpcito",
                      start: Date().addingTimeInterval(4 * 60 + 10),
@@ -144,6 +260,7 @@ enum Fake {
             switch target {
             case let .session(id): title = (live + recent).first { $0.id == id }?.title ?? id
             case .newSession: title = "a new session"
+            case .work: title = "Claude (work)"
             }
             m?.mood = .sent("Sent to \(title)")
         }
@@ -155,6 +272,10 @@ enum Fake {
             print("onJoinMeeting", meeting.title)
             m?.mood = .idle
         }
+        m.onOpenURL = { print("onOpenURL", $0) }
+        m.onPrep = { print("onPrep", $0.title) }
+        m.onCopy = { print("onCopy", $0.prefix(20)) }
+        m.onDismissAsk = { [weak m] in m?.ask = .idle; m?.mood = .idle }
         m.onOpenSession = { session in
             print("onOpenSession", session.title)
         }

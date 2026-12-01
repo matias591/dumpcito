@@ -1,8 +1,20 @@
 import AppKit
 import AVFoundation
 import BuddySessions
+import BuddyWork
 import EventKit
 import Speech
+
+// Claude Code runs `Dumpcito --tool-guard <read|draft>` before each tool call in work mode. Fast path: no UI, no settings.
+if let i = CommandLine.arguments.firstIndex(of: "--tool-guard") {
+    ToolGuard.runFromStdin(modeArgument: i + 1 < CommandLine.arguments.count ? CommandLine.arguments[i + 1] : nil)
+    exit(0)
+}
+
+// Debug: one real headless work run through the same code path as the app, then exit.
+if CommandLine.arguments.contains("--work-run") {
+    exit(WorkCLI.run(arguments: CommandLine.arguments))
+}
 
 // The AI tools run `Dumpcito --hook --tool <tool>` on session events; handle it before any UI starts.
 if CommandLine.arguments.contains("--hook") {
