@@ -12,3 +12,6 @@ graphify-out/
 windows/**/bin/
 windows/**/obj/
 *.user
+linux/**/bin/
+linux/**/obj/
+dist/

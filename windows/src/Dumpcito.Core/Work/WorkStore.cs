@@ -19,7 +19,17 @@ public sealed class WorkStore
     public WorkStore(string? dataDir = null)
     {
         WorkDir = Path.Combine(dataDir ?? DefaultDataDir, "work");
-        Directory.CreateDirectory(RunDir);
+        MakeDir(RunDir);
+    }
+
+    /// Owner-only directories on Unix (0700); a no-op on Windows.
+    static void MakeDir(string dir)
+    {
+        if (OperatingSystem.IsWindows()) { Directory.CreateDirectory(dir); return; }
+        // .NET applies the mode to the last directory only: create missing parents first.
+        var parent = Path.GetDirectoryName(dir);
+        if (!string.IsNullOrEmpty(parent) && !Directory.Exists(parent)) MakeDir(parent);
+        Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     public WorkSettings LoadSettings()
@@ -78,6 +88,7 @@ public sealed class WorkStore
                 lines.Add(line);
                 if (lines.Count > 300) lines = lines.Skip(lines.Count - 300).ToList();
                 File.WriteAllLines(LogPath, lines);
+                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(LogPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
             catch { }
         }
@@ -100,9 +111,13 @@ public sealed class WorkStore
 
     static void AtomicWrite(string path, string text)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        MakeDir(Path.GetDirectoryName(path)!);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try { File.WriteAllText(tmp, text); File.Move(tmp, path, overwrite: true); }
+        try
+        {
+            File.WriteAllText(tmp, text);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.Move(tmp, path, overwrite: true); }
         catch { try { File.Delete(tmp); } catch { } throw; }
     }
 }

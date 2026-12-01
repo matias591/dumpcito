@@ -20,3 +20,24 @@ jobs:
           dotnet-version: 8.0.x
       - run: dotnet test windows/tests/Dumpcito.Core.Tests -c Release
       - run: dotnet build windows/src/Dumpcito.App -c Release
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test windows/tests/Dumpcito.Core.Tests -c Release
+      - run: >
+          dotnet publish linux/Dumpcito.Linux -c Release -r linux-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+      - run: python3 -I linux/package-deb.py
+      - run: sudo apt-get install -y ./dist/Dumpcito-Linux.deb xvfb
+      - name: Tool guard smoke
+        run: |
+          out=$(echo '{"tool_name":"mcp__claude_ai_Gmail__send_message"}' | /opt/dumpcito/Dumpcito --tool-guard read)
+          echo "$out"; echo "$out" | grep -q deny
+          out=$(echo '{"tool_name":"mcp__claude_ai_Google_Calendar__list_events"}' | /opt/dumpcito/Dumpcito --tool-guard read)
+          echo "$out"; echo "$out" | grep -q allow
+      - name: App starts (tray and panel)
+        run: timeout 15 xvfb-run -a /opt/dumpcito/Dumpcito --no-setup-smoke

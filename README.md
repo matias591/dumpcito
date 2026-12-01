@@ -117,6 +117,17 @@ A native tray app (C#, .NET 8, WPF) with the same hook pipeline and the same ale
 - Not on Windows yet: hold-to-talk, screenshots, local Calendar nudges for coding mode, skins and Levels.
 - Build: `cd windows && dotnet test tests/Dumpcito.Core.Tests && dotnet publish src/Dumpcito.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`.
 
+## Linux
+
+A tray app (C#, .NET 8, Avalonia) for **Work mode** only, on Ubuntu 22.04 or later (x64, GNOME, Wayland or X11). It runs the same engine as the Windows app (`windows/src/Dumpcito.Core`).
+
+- Install: download `Dumpcito-Linux.deb` and double-click it (App Center), or run `sudo apt install ./Dumpcito-Linux.deb`. It installs to `/opt/dumpcito`, adds a menu entry and starts at login.
+- Look for the Dumpcito icon in the top bar (Ubuntu shows it through the AppIndicator extension). Click it, or choose **Open Dumpcito**, for the panel (meetings, items, brief, Ask). The menu has Work assistant on/off, Team, Check now, Connections, Set up and Quit. Setup installs and signs in Claude Code in a terminal window.
+- Alerts are desktop notifications (`notify-send`, from `libnotify-bin`) with Open, Join and Prep buttons; a small popup is used if it is missing.
+- Work data lives in `~/.local/share/Dumpcito/work/` (owner-only).
+- Not on Linux: the coding-agent hooks and alerts, hold-to-talk, screenshots, calendar nudges for coding mode, skins and Levels.
+- Build: `dotnet publish linux/Dumpcito.Linux -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true && python3 -I linux/package-deb.py` (writes `dist/Dumpcito-Linux.deb`).
+
 ## How alerts work
 
 Each tool runs `Dumpcito --hook --tool <tool>` on its own events. That writes a small state file per session; the app polls the folder once a second. The full contract is in [spec/HOOK-SPEC.md](spec/HOOK-SPEC.md).

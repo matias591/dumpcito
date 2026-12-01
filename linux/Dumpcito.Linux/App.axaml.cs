@@ -1,0 +1,125 @@
+using System;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using Dumpcito.Core.Work;
+
+namespace Dumpcito.Linux;
+
+public partial class App : Application
+{
+    public static WindowIcon? AppIcon { get; private set; }
+
+    WorkHost? work;
+    TrayIcon? tray;
+    SetupWindow? setup;
+    IClassicDesktopStyleApplicationLifetime? lifetime;
+
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            lifetime = desktop;
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            try { AppIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://Dumpcito/Assets/dumpcito.png"))); } catch { }
+
+            work = new WorkHost();
+            try { work.Start(Program.Smoke); } catch { }
+            if (Program.Smoke) RunSmoke(); else StartTray();
+            work.Engine.Changed += () => Dispatcher.UIThread.Post(RebuildMenu);
+            var menuTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            menuTimer.Tick += (_, _) => RebuildMenu();
+            menuTimer.Start();
+
+            // First run: nothing is set up, so open the setup.
+            if (!Program.Smoke && !work.Enabled && work.Engine.ClaudePath == null) ShowSetup();
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    /// Hidden CI flag: create the tray and the panel, wait about 5 s, exit 0. A throw anywhere fails the run.
+    void RunSmoke()
+    {
+        try { StartTray(); } catch (Exception e) { Console.Error.WriteLine("smoke: tray unavailable: " + e.Message); }
+        work!.ShowPanel();
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        t.Tick += (_, _) => { t.Stop(); Console.WriteLine("smoke ok"); lifetime!.Shutdown(0); };
+        t.Start();
+    }
+
+    void StartTray()
+    {
+        tray = new TrayIcon
+        {
+            ToolTipText = "Dumpcito", IsVisible = true,
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Dumpcito/Assets/tray.png"))),
+        };
+        // With the AppIndicator extension a left click may only open the menu, so the menu has "Open Dumpcito" too.
+        tray.Clicked += (_, _) => { if (work!.Enabled) work.TogglePanel(); else ShowSetup(); };
+        TrayIcon.SetIcons(this, new TrayIcons { tray });
+        RebuildMenu();
+    }
+
+    void RebuildMenu()
+    {
+        if (tray == null || work == null) return;
+        var w = work;
+        var menu = new NativeMenu();
+
+        menu.Add(Item("Open Dumpcito", () => { if (w.Enabled) w.ShowPanel(); else ShowSetup(); }));
+        menu.Add(new NativeMenuItemSeparator());
+        menu.Add(new NativeMenuItem("Work assistant")
+        {
+            ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = w.Enabled,
+            Command = new Cmd(() =>
+            {
+                if (!w.Enabled && (w.Engine.ClaudePath == null || w.Engine.Auth is not { SignedIn: true })) { ShowSetup(); return; }
+                w.SetEnabled(!w.Enabled);
+            }),
+        });
+
+        var team = new NativeMenu();
+        foreach (var (id, name) in new[] { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("general", "Other") })
+            team.Add(new NativeMenuItem(name) { ToggleType = NativeMenuItemToggleType.Radio, IsChecked = w.Engine.Settings.Team == id, Command = new Cmd(() => { w.SetTeam(id); RebuildMenu(); }) });
+        menu.Add(new NativeMenuItem("Team") { Menu = team });
+
+        menu.Add(Item("Check now", w.CheckNow));
+
+        var conns = new NativeMenu();
+        foreach (var s in Enum.GetValues<WorkSource>())
+            conns.Add(Item($"{ConnectorStatus.Label(s)}: {ConnectorStatus.Describe(w.Engine.StatusOf(s))}", () => Ui.OpenUrl(ConnectorStatus.ConnectorsUrl)));
+        menu.Add(new NativeMenuItem("Connections") { Menu = conns });
+
+        menu.Add(Item("Set up…", ShowSetup));
+        menu.Add(Item("Clear work data", () => new ConfirmWindow("Delete the saved work items, meetings, briefs and the run log?", w.ClearData).Show()));
+        menu.Add(new NativeMenuItemSeparator());
+        menu.Add(Item("Quit", () => { tray!.IsVisible = false; w.Dispose(); lifetime?.Shutdown(); }));
+        tray.Menu = menu;
+    }
+
+    static NativeMenuItem Item(string header, Action act) => new(header) { Command = new Cmd(act) };
+
+    void ShowSetup()
+    {
+        if (setup != null) { setup.Activate(); return; }
+        setup = new SetupWindow(work!);
+        setup.Closed += (_, _) => { setup = null; RebuildMenu(); };
+        setup.Show();
+        setup.Activate();
+    }
+
+    sealed class Cmd : System.Windows.Input.ICommand
+    {
+        readonly Action act;
+        public Cmd(Action act) => this.act = act;
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => act();
+    }
+}

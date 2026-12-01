@@ -5,6 +5,7 @@ namespace Dumpcito.Core.Work;
 public sealed class LocatorEnv
 {
     public bool IsWindows { get; init; } = OperatingSystem.IsWindows();
+    public bool IsLinux { get; init; } = OperatingSystem.IsLinux();
     public Func<string, string?> GetVar { get; init; } = Environment.GetEnvironmentVariable;
     public Func<string, bool> FileExists { get; init; } = File.Exists;
     /// Last resort: `where.exe claude` / `zsh -lc 'command -v claude'`. Null when not found.
@@ -27,6 +28,8 @@ public static class ClaudeLocator
                 local + @"\Programs\claude\claude.exe",
             };
         }
+        if (env.IsLinux)
+            return new() { env.Home + "/.local/bin/claude", "/usr/local/bin/claude", "/usr/bin/claude" };
         return new()
         {
             env.Home + "/.local/bin/claude",
@@ -55,7 +58,9 @@ public static class ClaudeLocator
         {
             var psi = OperatingSystem.IsWindows()
                 ? new System.Diagnostics.ProcessStartInfo("where.exe") { ArgumentList = { "claude" } }
-                : new System.Diagnostics.ProcessStartInfo("/bin/zsh") { ArgumentList = { "-lc", "command -v claude" } };
+                : OperatingSystem.IsLinux()
+                    ? new System.Diagnostics.ProcessStartInfo("sh") { ArgumentList = { "-lc", "command -v claude" } }
+                    : new System.Diagnostics.ProcessStartInfo("/bin/zsh") { ArgumentList = { "-lc", "command -v claude" } };
             psi.RedirectStandardOutput = true; psi.UseShellExecute = false; psi.CreateNoWindow = true;
             using var p = System.Diagnostics.Process.Start(psi);
             if (p == null) return null;
@@ -105,8 +110,43 @@ public static class TerminalLauncher
     public static string PowerShellArguments(string command) =>
         "-NoExit -NoProfile -ExecutionPolicy Bypass -Command \"" + command.Replace("\"", "\\\"") + "\"";
 
+    public const string LinuxInstallCommand = "curl -fsSL https://claude.ai/install.sh | bash";
+
+    /// `"<claude>" auth login --claudeai`, the path single-quoted for the shell.
+    public static string LinuxSignInCommand(string claudePath) => "'" + claudePath.Replace("'", "'\\''") + "' auth login --claudeai";
+
+    /// Terminal emulators to try in order, each as (program, arguments). The command runs, then waits for Enter so the user can read it.
+    public static List<(string Program, string[] Args)> LinuxTerminals(string command)
+    {
+        var script = command + "; echo; read -p \"Press Enter to close\"";
+        return new()
+        {
+            ("gnome-terminal", new[] { "--", "bash", "-c", script }),
+            ("x-terminal-emulator", new[] { "-e", "bash", "-c", script }),
+            ("xterm", new[] { "-e", "bash", "-c", script }),
+        };
+    }
+
+    /// True when a terminal was started.
+    public static bool OpenLinux(string command)
+    {
+        foreach (var (program, args) in LinuxTerminals(command))
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false };
+                foreach (var a in args) psi.ArgumentList.Add(a);
+                using var p = System.Diagnostics.Process.Start(psi);
+                if (p != null) return true;
+            }
+            catch { /* not installed: try the next one */ }
+        }
+        return false;
+    }
+
     public static void Open(string command)
     {
+        if (OperatingSystem.IsLinux()) { OpenLinux(command); return; }
         var psi = new System.Diagnostics.ProcessStartInfo("powershell.exe") { Arguments = PowerShellArguments(command), UseShellExecute = true };
         System.Diagnostics.Process.Start(psi);
     }

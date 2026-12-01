@@ -2,7 +2,7 @@
 
 Work mode turns Dumpcito into a desk assistant for non-coding work (Support, Sales, Customer Success, anyone). It nudges the user about things that need them in Slack, email, calendar and Salesforce, prepares them for meetings, and answers questions using Confluence, Salesforce and the rest.
 
-Dumpcito holds no credentials. It runs the official Claude Code CLI (`claude -p`) under the user's own Claude login, so it uses exactly the connectors the user's Claude organisation has enabled and the user has connected (claude.ai > Settings > Connectors). Both apps (macOS and Windows) implement this file. The shared data lives in `spec/work/` and both apps ship and test against it, so behaviour stays identical.
+Dumpcito holds no credentials. It runs the official Claude Code CLI (`claude -p`) under the user's own Claude login, so it uses exactly the connectors the user's Claude organisation has enabled and the user has connected (claude.ai > Settings > Connectors). The apps (macOS, Windows and Linux) implement this file. The shared data lives in `spec/work/` and both apps ship and test against it, so behaviour stays identical.
 
 Work mode is off by default and independent of the coding-agent hooks. Both can be on.
 
@@ -21,7 +21,7 @@ A user override at `<data>/work/profiles.json` replaces the bundled `profiles.js
 
 ## Paths
 
-`<data>` is `~/Library/Application Support/Dumpcito` on macOS and `%LOCALAPPDATA%\Dumpcito` on Windows. Directories 0700, files 0600 on macOS.
+`<data>` is `~/Library/Application Support/Dumpcito` on macOS, `%LOCALAPPDATA%\Dumpcito` on Windows and `~/.local/share/Dumpcito` on Linux. Directories 0700, files 0600 on macOS and Linux.
 
 - `<data>/work/run/`: empty working directory for every Claude run (so no project files, CLAUDE.md or settings are picked up).
 - `<data>/work/guard-read.json`, `<data>/work/guard-draft.json`: guard settings, rewritten at every app launch with the current executable path.
@@ -45,6 +45,7 @@ Look in order and use the first executable that exists:
 
 - macOS: `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, `~/.claude/local/claude`, then `/bin/zsh -lc 'command -v claude'`.
 - Windows: `%USERPROFILE%\.local\bin\claude.exe`, `%LOCALAPPDATA%\Microsoft\WinGet\Links\claude.exe`, `%LOCALAPPDATA%\Programs\claude\claude.exe`, then `where.exe claude`.
+- Linux: `~/.local/bin/claude`, `/usr/local/bin/claude`, `/usr/bin/claude`, then `sh -lc 'command -v claude'`.
 
 Signed in: `claude auth status --json` exits 0 and has `"loggedIn": true` and `"authMethod": "claude.ai"`. Show `email` and `orgName` so the user can confirm it is the company account. Warn (do not block) when `subscriptionType` is not `team` or `enterprise`.
 
@@ -52,6 +53,7 @@ Install and sign-in open a visible terminal so the user sees what runs:
 
 - macOS: write `<data>/work/run/install-claude.command` (or `sign-in.command`) containing `#!/bin/zsh` plus the command, chmod 700, then `open` it (Terminal runs it; no Automation permission needed). Install: `curl -fsSL https://claude.ai/install.sh | bash`. Sign in: `"<claude path>" auth login --claudeai`.
 - Windows: start `powershell.exe -NoExit -NoProfile -ExecutionPolicy Bypass -Command <cmd>` with `UseShellExecute = true`. Install: `irm https://claude.ai/install.ps1 | iex`. Sign in: `& '<claude path>' auth login --claudeai`.
+- Linux: open a visible terminal, trying `gnome-terminal -- bash -c '<cmd>; echo; read -p "Press Enter to close"'`, then `x-terminal-emulator -e bash -c ...`, then `xterm -e bash -c ...`. Install: `curl -fsSL https://claude.ai/install.sh | bash`. Sign in: `'<claude path>' auth login --claudeai`.
 
 Afterwards poll every 3 s (up to 10 min) for the binary, then for the signed-in state.
 
@@ -149,6 +151,8 @@ The store keeps `seen: { id: lastSeen }`.
 6. Low items never alert; they only show in the list.
 
 `alert-cases.json` is the test vector. An item alert shows the title, `from · source`, the detail if room, and **Open** (opens `url` only if it is `https://`) and dismiss. High urgency uses the amber "needs you" look; normal uses the neutral look. A new non-empty brief shows a "Morning brief" alert that opens the brief.
+
+On Linux an alert is a desktop notification through `notify-send --app-name=Dumpcito` (urgency `critical` for high, `normal` otherwise), with `--action=<id>=<Label> --wait` for **Open**, **Join** and **Prep**; the chosen action id is read from stdout, and an https `url` is opened with `xdg-open`. When `notify-send` is missing, a small popup card in the bottom-right corner is shown instead.
 
 ## Meetings
 
