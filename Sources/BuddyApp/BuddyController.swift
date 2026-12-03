@@ -193,12 +193,44 @@ final class BuddyController {
         case .workOpenConnectors: work.openConnectors()
         case .workSetup: onShowSetup()
         case .workClear: work.clearData()
+        case .checkForUpdates: Task { await runUpdateCheck(manual: true) }
+        case .installUpdate:
+            if let problem = updater.install() { settings.updateNote = problem; settle(.error(problem), after: 8) }
         case .connect(let tool): connect(tool)
         case .disconnect(let tool): disconnect(tool)
         case .resetProgress:
             progressStore.delete()
             progressState = ProgressState()
             refreshProgress()
+        }
+    }
+
+    // MARK: Updates
+
+    private let updater = Updater()
+    private var announcedUpdate: String?
+
+    /// First check a minute after launch, then every six hours.
+    private func runUpdates() async {
+        try? await Task.sleep(for: .seconds(60))
+        while !Task.isCancelled {
+            await runUpdateCheck(manual: false)
+            try? await Task.sleep(for: .seconds(6 * 3600))
+        }
+    }
+
+    private func runUpdateCheck(manual: Bool) async {
+        if manual { settings.updateNote = "Checking…" }
+        switch await updater.check() {
+        case .ready(let v):
+            settings.updateReady = v; settings.updateNote = ""
+            if announcedUpdate != v {
+                announcedUpdate = v
+                if !isPaused { settle(.sent("Dumpcito \(v) is ready. Open the menu to restart."), after: 10) }
+            }
+        case .upToDate: if manual { settings.updateNote = "You are on the latest version (\(Updater.currentVersion))" }
+        case .failed(let m): if manual { settings.updateNote = "Could not check: \(m)" }
+        case .skipped(let m): if manual { settings.updateNote = m }
         }
     }
 
@@ -237,6 +269,7 @@ final class BuddyController {
         follower.start()
         work.start()
         CaptureCleanup.pruneOld()
+        Task { await runUpdates() }
         Task { await runSessions() }
         Task { await runSessionEvents() }
         // First run: the walkthrough explains each permission before macOS asks for it.

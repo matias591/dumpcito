@@ -1,0 +1,41 @@
+{
+  "_doc": "Shared by the Swift and C# update checkers. compare: [remote, local, isNewer]. A leading v and anything after - or + are ignored; missing parts count as 0. A remote that does not parse is never newer.",
+  "compare": [
+    ["1.0.1", "1.0.0", true],
+    ["v1.2.0", "1.10.0", false],
+    ["1.10.0", "1.9.9", true],
+    ["1.0.0", "1.0.0", false],
+    ["1.0", "1.0.0", false],
+    ["2", "1.9.9", true],
+    ["1.1.0-beta.1", "1.0.0", true],
+    ["1.0.0", "1.0.0-beta", false],
+    ["latest", "1.0.0", false],
+    ["", "1.0.0", false],
+    ["v", "1.0.0", false],
+    ["1.0.1", "dev", true]
+  ],
+  "sha256": [
+    ["abc123  Dumpcito.zip", null],
+    ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08  Dumpcito.zip\n", "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"],
+    ["9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08", "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"],
+    ["", null]
+  ],
+  "releases": [
+    {
+      "name": "normal release, foreign asset URL dropped",
+      "json": {
+        "tag_name": "v1.2.0", "draft": false, "prerelease": false, "body": "Notes",
+        "assets": [
+          {"name": "Dumpcito.zip", "browser_download_url": "https://github.com/matias591/dumpcito/releases/download/v1.2.0/Dumpcito.zip"},
+          {"name": "Dumpcito.zip.sha256", "browser_download_url": "https://github.com/matias591/dumpcito/releases/download/v1.2.0/Dumpcito.zip.sha256"},
+          {"name": "Evil.zip", "browser_download_url": "https://example.com/Evil.zip"},
+          {"name": "Sneaky.zip", "browser_download_url": "https://github.com.evil.com/matias591/dumpcito/releases/download/v1.2.0/Sneaky.zip"}
+        ]
+      },
+      "expect": {"version": "1.2.0", "assets": ["Dumpcito.zip", "Dumpcito.zip.sha256"]}
+    },
+    {"name": "draft ignored", "json": {"tag_name": "v9.0.0", "draft": true, "prerelease": false, "assets": []}, "expect": null},
+    {"name": "prerelease ignored", "json": {"tag_name": "v9.0.0", "draft": false, "prerelease": true, "assets": []}, "expect": null},
+    {"name": "bad tag ignored", "json": {"tag_name": "nightly", "draft": false, "prerelease": false, "assets": []}, "expect": null}
+  ]
+}

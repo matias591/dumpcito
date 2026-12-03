@@ -20,6 +20,7 @@ let package = Package(
         ),
         // Design review window for every BuddyUI state. Not shipped.
         .executableTarget(name: "BuddyUIGallery", dependencies: ["BuddyCore", "BuddyUI"], path: "Sources/BuddyUIGallery"),
+        .testTarget(name: "UpdateTests", dependencies: ["BuddyCore"], path: "Tests/UpdateTests"),
         .testTarget(name: "SessionsTests", dependencies: ["BuddyCore", "BuddySessions"], path: "Tests/SessionsTests"),
         .testTarget(name: "CalendarTests", dependencies: ["BuddyCore", "BuddyCalendar"], path: "Tests/CalendarTests"),
         .testTarget(name: "ProgressTests", dependencies: ["BuddyCore", "BuddyProgress"], path: "Tests/ProgressTests"),

@@ -4,6 +4,7 @@ import Observation
 public enum BuddyMenuAction: Sendable {
     case summon, hide, quit, fixCalendar, showTour, connect(AgentTool), disconnect(AgentTool), resetProgress
     case workCheckNow, workOpenConnectors, workSetup, workClear
+    case checkForUpdates, installUpdate
 }
 
 /// Everything the menu shows and changes. The app owns persistence and applies each change
@@ -41,6 +42,10 @@ public final class BuddySettings {
     public var workConnectors: [WorkSource: ConnectorState] = [:]
     public var workChecking = false
     public var workClaude: WorkClaudeStatus = .checking
+
+    /// Version staged and ready to install (nil when none), and a one-line note about the last update check.
+    public var updateReady: String?
+    public var updateNote = ""
 
     public var onChange: () -> Void = {}
     public var onAction: (BuddyMenuAction) -> Void = { _ in }

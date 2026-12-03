@@ -37,14 +37,32 @@ public static class Program
             var dir = WorkStore.DefaultDataDir;
             Directory.CreateDirectory(dir);
             var name = Smoke ? "instance-smoke.lock" : "instance.lock";
-            lockFile = new FileStream(Path.Combine(dir, name), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            var path = Path.Combine(dir, name);
+            // Started by the updater while the old copy is still shutting down: keep trying for a few seconds.
+            var until = DateTime.UtcNow.AddSeconds(args.Contains("--after-update") ? 15 : 0);
+            while (true)
+            {
+                try { lockFile = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); break; }
+                catch (IOException) when (DateTime.UtcNow < until) { System.Threading.Thread.Sleep(300); }
+            }
         }
-        catch (IOException) { return 0; } // already running
+        catch (IOException)
+        {
+            Console.Error.WriteLine("Dumpcito is already running (lock held in " + WorkStore.DefaultDataDir + "). Quit it first: pkill -x Dumpcito");
+            return 0;
+        }
         catch { /* cannot lock (read-only home?): run anyway */ }
 
         try
         {
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception ex)
+        {
+            // No window exists yet, so a startup failure would otherwise be invisible. Print it and keep a copy on disk.
+            Console.Error.WriteLine("Dumpcito failed to start: " + ex);
+            try { File.WriteAllText(Path.Combine(WorkStore.DefaultDataDir, "startup-error.log"), DateTime.Now.ToString("o") + "\n" + ex + "\n"); } catch { }
+            return 1;
         }
         finally { lockFile?.Dispose(); }
     }

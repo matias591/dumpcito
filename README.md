@@ -5,7 +5,7 @@ A small companion that lives on your desktop. It taps you when a coding agent (C
 - **Alerts that matter, driven by hooks only.** A permission prompt, a finished turn that took 20 seconds or more, a meeting about to start. Dumpcito never guesses from transcripts, idle time or window titles, so there are no phantom alerts.
 - **It finds you.** Hops to the display you are on. While it needs you it trails your cursor, and holds still when you move toward it so you can click it.
 - **Hold to talk.** Hold `Ctrl+Option+Space`, say something, and send your words plus a screenshot to a Claude Code session. Speech is recognised on your Mac.
-- **Three skins.** Jelly, Pixel and Pocket. Right-click Dumpcito to switch, mute sounds, pause, or replay the tour.
+- **Five skins (Mac).** Jelly, Pixel, Pocket, Dumpling and Orca. Right-click Dumpcito to switch, mute sounds, pause, or replay the tour.
 - **Work mode (optional).** Not a coder? Dumpcito can watch Slack, email, your calendar and Salesforce through your company's Claude connectors, tell you what needs you, prepare you for meetings, and answer questions. See [Work mode](#work-mode).
 
 Two native apps: macOS 14 or later (Apple Silicon or Intel), and Windows 10/11 (x64, tray app). The Windows app is new and has had less real-world testing; see [Windows](#windows).
@@ -67,6 +67,21 @@ Switch on **Levels** in the menu and Dumpcito grows with you. It counts finished
 ## Calendar
 
 Dumpcito reads the macOS Calendar app, so it works with any calendar macOS knows about. For Google Calendar, add the account in **System Settings > Internet Accounts > Google** with Calendars switched on. Dumpcito's menu shows whether calendar access is connected.
+
+## Updates
+
+Installed apps check this repo's latest GitHub release a minute after launch and then every six hours. Nothing is sent but that request.
+
+- **Mac:** the update is downloaded, checked against its SHA-256 and the app's bundle id and version, and staged. Open the menu and choose **Restart to update to X**. Dumpcito swaps itself in place and relaunches. It needs Dumpcito to sit in a folder you can write to (Applications is fine).
+- **Windows:** same flow from the tray menu. The running exe is renamed to `Dumpcito.exe.old` and the new one takes its place.
+- **Linux:** the tray menu offers **Update to X**, which installs the verified `.deb` through `pkexec` (a normal password prompt). Without `pkexec` it opens the release page.
+- **Check for updates** in the menu runs a check on demand.
+- Builds from before this feature have no updater: install one release by hand, and it updates itself from then on.
+- On the Mac, an ad-hoc signed build looks like a new app to macOS after each update, so it asks for Screen Recording, Microphone and Calendar again. A stable signing identity avoids that: add the `DUMPCITO_CERT_P12_BASE64` and `DUMPCITO_CERT_PASSWORD` repo secrets (a self-signed "Dumpcito Dev" code-signing certificate exported as .p12) and the release workflow signs with it.
+
+## Releasing
+
+Push a tag: `git tag v1.2.0 && git push origin v1.2.0`. The Release workflow tests, builds the Mac zip, Windows zip and Linux `.deb` with the version taken from the tag, writes a `.sha256` for each, and publishes the release. Installed apps pick it up on their own. Tags with a dash (`v1.2.0-beta`) publish as prereleases, which the updater ignores.
 
 ## Privacy and security
 

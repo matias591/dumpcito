@@ -90,7 +90,7 @@ public struct OnboardingView: View {
             }
         case .skin:
             page(title: "Pick a look", body: "You can change it any time from the menu.") {
-                HStack(spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                     ForEach(BuddySkin.allCases) { skin in
                         SkinCard(skin: skin, selected: settings.skin == skin) { settings.skin = skin }
                     }
@@ -225,10 +225,10 @@ private struct SkinCard: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                SkinPreview(skin: skin, side: 84)
+                SkinPreview(skin: skin, side: 64)
                 Text(skin.displayName).font(BuddyFont.title).foregroundStyle(theme.ink)
                 Text(skin.tagline).font(BuddyFont.meta).foregroundStyle(theme.ink3)
-                    .multilineTextAlignment(.center).lineLimit(3, reservesSpace: true)
+                    .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
             }
             .padding(.vertical, 14).padding(.horizontal, 8)
             .frame(maxWidth: .infinity)

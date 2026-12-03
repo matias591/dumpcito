@@ -43,6 +43,11 @@ public struct BuddyMenuView: View {
                           muted: connected) { fire(connected ? .disconnect(tool) : .connect(tool)) }
             }
             ActionRow(title: settings.calendarStatus, muted: !settings.calendarNeedsFix, enabled: settings.calendarNeedsFix) { fire(.fixCalendar) }
+            if let v = settings.updateReady {
+                ActionRow(title: "Restart to update to \(v)", detail: "Dumpcito relaunches in a few seconds") { fire(.installUpdate) }
+            } else {
+                ActionRow(title: "Check for updates", detail: settings.updateNote.isEmpty ? nil : settings.updateNote, muted: true) { fire(.checkForUpdates) }
+            }
             ActionRow(title: "Show the tour") { fire(.showTour) }
             if settings.progressOn { ActionRow(title: "Reset levels", detail: "Deletes the counts. Cannot be undone", muted: true) { fire(.resetProgress) } }
             Divider().overlay(theme.hairline).padding(.vertical, 6)
@@ -95,7 +100,7 @@ public struct BuddyMenuView: View {
     }
 
     private var skins: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 2) {
             ForEach(BuddySkin.allCases) { skin in
                 SkinTile(skin: skin, selected: settings.skin == skin) { settings.skin = skin }
             }
@@ -117,7 +122,7 @@ private struct SkinTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                SkinPreview(skin: skin, side: 52)
+                SkinPreview(skin: skin, side: 38)
                 Text(skin.displayName)
                     .font(BuddyFont.label)
                     .foregroundStyle(selected ? theme.ink : theme.ink2)

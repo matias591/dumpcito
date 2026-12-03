@@ -28,6 +28,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Dumpcito" "$APP/Contents/MacOS/Dumpcito"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# Releases stamp the version from the git tag (1.2.3); the updater compares it with the latest release.
+if [ -n "${DUMPCITO_VERSION:-}" ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $DUMPCITO_VERSION" -c "Set :CFBundleVersion $DUMPCITO_VERSION" "$APP/Contents/Info.plist"
+fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Work mode: prompt templates and JSON schemas (a user override at <data>/work/profiles.json still wins).
 mkdir -p "$APP/Contents/Resources/work"

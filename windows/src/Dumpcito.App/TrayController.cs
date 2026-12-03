@@ -22,6 +22,8 @@ public sealed class TrayController : IDisposable
     ConnectWindow? connectWindow;
     SetupWindow? setupWindow;
     WorkHost? work;
+    readonly Updater updater = new();
+    string updateNote = "";
 
     public TrayController(System.Windows.Application app) => this.app = app;
 
@@ -38,6 +40,7 @@ public sealed class TrayController : IDisposable
         icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) { if (work!.Enabled) work.TogglePanel(); else ShowConnect(); } };
         timer.Tick += (_, _) => Poll();
         timer.Start();
+        _ = UpdateLoop();
         Poll(); // priming poll: existing sessions never alert at startup
 
         // First run: nothing is set up (no work mode, no coding tool), so open the setup.
@@ -79,8 +82,43 @@ public sealed class TrayController : IDisposable
         var login = new Forms.ToolStripMenuItem("Launch at login") { Checked = AgentConnector.LaunchAtLogin, CheckOnClick = true };
         login.CheckedChanged += (_, _) => { try { AgentConnector.LaunchAtLogin = login.Checked; } catch { } };
         menu.Items.Add(login);
+        if (updater.ReadyVersion is { } ready)
+            menu.Items.Add($"Restart to update to {ready}", null, (_, _) => InstallUpdate());
+        else
+            menu.Items.Add(new Forms.ToolStripMenuItem(updateNote.Length > 0 ? "Check for updates: " + updateNote : "Check for updates", null, async (_, _) => await RunUpdateCheck(manual: true)));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Quit Dumpcito", null, (_, _) => { icon.Visible = false; app.Shutdown(); });
+    }
+
+    /// First check a minute after launch, then every six hours.
+    async System.Threading.Tasks.Task UpdateLoop()
+    {
+        await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(60));
+        while (true)
+        {
+            await RunUpdateCheck(manual: false);
+            await System.Threading.Tasks.Task.Delay(TimeSpan.FromHours(6));
+        }
+    }
+
+    async System.Threading.Tasks.Task RunUpdateCheck(bool manual)
+    {
+        if (manual) updateNote = "checking…";
+        var note = await updater.CheckAsync();
+        if (note == null)
+        {
+            updateNote = "";
+            icon.ShowBalloonTip(6000, "Dumpcito", $"Dumpcito {updater.ReadyVersion} is ready. Right-click the tray icon to restart.", Forms.ToolTipIcon.Info);
+        }
+        else updateNote = manual ? note : "";
+    }
+
+    void InstallUpdate()
+    {
+        var problem = updater.Install();
+        if (problem != null) { updateNote = problem; System.Windows.MessageBox.Show(problem, "Dumpcito"); return; }
+        icon.Visible = false;
+        app.Shutdown();
     }
 
     void AddWorkItems(Forms.ContextMenuStrip menu)

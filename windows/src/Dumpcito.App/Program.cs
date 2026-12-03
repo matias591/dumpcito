@@ -29,7 +29,14 @@ public static class Program
             && !SelfInstaller.IsInstalled() && SelfInstaller.InstallAndRelaunch()) return 0;
 
         using var single = new Mutex(true, @"Local\Dumpcito.SingleInstance", out var first);
+        if (!first && args.Contains("--after-update"))
+        {
+            // Started by the updater while the old copy is still shutting down: wait for it to let go.
+            try { first = single.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
         if (!first) return 0;
+        Updater.CleanOld();
 
         var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
         using var tray = new TrayController(app);

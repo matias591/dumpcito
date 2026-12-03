@@ -17,6 +17,8 @@ public partial class App : Application
     WorkHost? work;
     TrayIcon? tray;
     SetupWindow? setup;
+    readonly Updater updater = new();
+    string updateNote = "";
     IClassicDesktopStyleApplicationLifetime? lifetime;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -36,6 +38,8 @@ public partial class App : Application
             var menuTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             menuTimer.Tick += (_, _) => RebuildMenu();
             menuTimer.Start();
+
+            if (!Program.Smoke) _ = UpdateLoop();
 
             // First run: nothing is set up, so open the setup.
             if (!Program.Smoke && !work.Enabled && work.Engine.ClaudePath == null) ShowSetup();
@@ -97,10 +101,45 @@ public partial class App : Application
         menu.Add(new NativeMenuItem("Connections") { Menu = conns });
 
         menu.Add(Item("Set up…", ShowSetup));
+        if (updater.ReadyVersion is { } ready) menu.Add(Item($"Update to {ready}…", () => _ = InstallUpdate()));
+        else menu.Add(Item(updateNote.Length > 0 ? "Check for updates: " + updateNote : "Check for updates", () => _ = RunUpdateCheck(manual: true)));
         menu.Add(Item("Clear work data", () => new ConfirmWindow("Delete the saved work items, meetings, briefs and the run log?", w.ClearData).Show()));
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(Item("Quit", () => { tray!.IsVisible = false; w.Dispose(); lifetime?.Shutdown(); }));
         tray.Menu = menu;
+    }
+
+    /// First check a minute after launch, then every six hours.
+    async System.Threading.Tasks.Task UpdateLoop()
+    {
+        await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(60));
+        while (true)
+        {
+            await RunUpdateCheck(manual: false);
+            await System.Threading.Tasks.Task.Delay(TimeSpan.FromHours(6));
+        }
+    }
+
+    async System.Threading.Tasks.Task RunUpdateCheck(bool manual)
+    {
+        if (manual) { updateNote = "checking…"; RebuildMenu(); }
+        var note = await updater.CheckAsync();
+        if (note == null)
+        {
+            updateNote = "";
+            Notifier.Show(new CardSpec($"Dumpcito {updater.ReadyVersion} is ready", "Install it now. Your password is asked once.", false,
+                new[] { new CardButton("update", "Update now", () => _ = InstallUpdate()) }));
+        }
+        else updateNote = manual ? note : "";
+        RebuildMenu();
+    }
+
+    async System.Threading.Tasks.Task InstallUpdate()
+    {
+        updateNote = "installing…"; RebuildMenu();
+        var problem = await updater.InstallAsync();
+        if (problem != null) { updateNote = problem; RebuildMenu(); return; }
+        tray!.IsVisible = false; work?.Dispose(); lifetime?.Shutdown();
     }
 
     static NativeMenuItem Item(string header, Action act) => new(header) { Command = new Cmd(act) };

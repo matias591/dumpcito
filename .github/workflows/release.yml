@@ -1,17 +1,36 @@
-# Push a tag like v1.0.0 to build both apps and attach them to a draft GitHub release.
+# Push a tag like v1.2.0 to build all three apps and publish a GitHub release. Installed apps pick it up on their own
+# (they check the latest release every few hours), so a release is the whole update process.
 name: Release
 on:
   push:
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
 permissions:
   contents: write
 jobs:
   macos:
     runs-on: macos-latest
+    env:
+      CERT_P12: ${{ secrets.DUMPCITO_CERT_P12_BASE64 }}
     steps:
       - uses: actions/checkout@v4
       - run: swift test
-      - run: scripts/make-zip.sh
+      # Optional: a stable self-signed code-signing identity keeps macOS permission grants (screen, mic, calendar) across updates.
+      # Without the secrets the app is ad-hoc signed and macOS asks for those permissions again after each update.
+      - name: Import signing identity
+        if: env.CERT_P12 != ''
+        env:
+          CERT_PASSWORD: ${{ secrets.DUMPCITO_CERT_PASSWORD }}
+        run: |
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$RUNNER_TEMP/ci.keychain-db"
+          security set-keychain-settings "$RUNNER_TEMP/ci.keychain-db"
+          security unlock-keychain -p ci "$RUNNER_TEMP/ci.keychain-db"
+          security import "$RUNNER_TEMP/cert.p12" -k "$RUNNER_TEMP/ci.keychain-db" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$RUNNER_TEMP/ci.keychain-db"
+          security list-keychains -d user -s "$RUNNER_TEMP/ci.keychain-db" login.keychain-db
+          echo "DUMPCITO_SIGN_IDENTITY=Dumpcito Dev" >> "$GITHUB_ENV"
+          echo "DUMPCITO_SIGN_KEYCHAIN=$RUNNER_TEMP/ci.keychain-db" >> "$GITHUB_ENV"
+      - run: DUMPCITO_VERSION="${GITHUB_REF_NAME#v}" scripts/make-zip.sh
       - uses: actions/upload-artifact@v4
         with:
           name: macos
@@ -26,7 +45,8 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet test windows/tests/Dumpcito.Core.Tests -c Release
-      - run: dotnet publish windows/src/Dumpcito.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o out
+      - shell: bash
+        run: dotnet publish windows/src/Dumpcito.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version="${GITHUB_REF_NAME#v}" -o out
       - shell: pwsh
         run: |
           Compress-Archive -Path out/Dumpcito.exe -DestinationPath Dumpcito-windows-x64.zip
@@ -37,15 +57,35 @@ jobs:
           path: |
             Dumpcito-windows-x64.zip
             Dumpcito-windows-x64.zip.sha256
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test windows/tests/Dumpcito.Core.Tests -c Release
+      - run: |
+          VER="${GITHUB_REF_NAME#v}"
+          dotnet publish linux/Dumpcito.Linux -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version="$VER"
+          python3 -I linux/package-deb.py --version "$VER"
+          (cd dist && sha256sum Dumpcito-Linux.deb > Dumpcito-Linux.deb.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/Dumpcito-Linux.deb
+            dist/Dumpcito-Linux.deb.sha256
   publish:
-    needs: [macos, windows]
+    needs: [macos, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
       - uses: softprops/action-gh-release@v2
         with:
-          draft: true
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             macos/*
             windows/*
+            linux/*
