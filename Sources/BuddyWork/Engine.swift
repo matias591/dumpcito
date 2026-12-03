@@ -133,6 +133,8 @@ public final class WorkEngine: @unchecked Sendable {
             out.alerts = alertItems
             out.items = items; out.meetings = meetings; out.unavailable = unavailable
             out.ok = true
+            // A run only sees connector status at its start; confirm anything not connected with a real health check.
+            if connectorStates().values.contains(where: { $0 != .connected }) { await refreshConnectors() }
         } catch {
             out.error = error.localizedDescription
         }
@@ -212,8 +214,21 @@ public final class WorkEngine: @unchecked Sendable {
 
     // MARK: Check
 
+    /// Real connector health from `claude mcp list` (about 15 s, no model call). Returns false when it gave no usable answer.
+    @discardableResult
+    func refreshConnectors() async -> Bool {
+        let claude = self.claude, cwd = store.paths.run
+        let text = await Task.detached { Shell.capture(claude.path, ["mcp", "list"], timeout: 90, env: ClaudeRunner.scrubbedEnvironment(), cwd: cwd) }.value
+        let servers = McpList.parse(text.stdout)
+        guard text.status == 0, !servers.isEmpty else { return false }
+        mutateState { ConnectorMapper.merge(servers, into: &$0.connectors, now: Date(), authoritative: true) }
+        return true
+    }
+
     public func check(onProgress: (@Sendable (String) -> Void)? = nil) async -> CheckOutcome {
         var out = CheckOutcome()
+        if await refreshConnectors() { out.ok = true; out.states = connectorStates(); return out }
+        // `mcp list` gave nothing usable: fall back to a tiny run and read the servers it reports.
         let settings = store.loadSettings()
         do {
             await gate.enter()

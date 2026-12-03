@@ -113,4 +113,19 @@ private extension Date {
         let c = cal.dateComponents([.year, .month, .day], from: self)
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }
+
+    func testXPKeepsGrowingPastNinetyDays() {
+        var state = ProgressState()
+        let cal = ProgressEngine.calendar()
+        let start = Date(timeIntervalSince1970: 1_760_000_000)
+        var xpAt: [Int: Int] = [:]
+        for d in 0..<150 {
+            let now = start.addingTimeInterval(Double(d) * 86400)
+            for i in 0..<3 { ProgressEngine.record(.claude, key: "k\(d)-\(i)", at: now, state: &state, calendar: cal) }
+            xpAt[d] = ProgressEngine.summary(state, now: now, calendar: cal).xp
+        }
+        XCTAssertGreaterThan(xpAt[149]!, xpAt[100]!)
+        XCTAssertGreaterThan(xpAt[100]!, xpAt[89]!)
+        XCTAssertEqual(state.days.count, 150)
+    }
 }

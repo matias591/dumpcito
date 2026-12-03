@@ -83,11 +83,26 @@ public sealed class WorkEngine
 
     Dictionary<string, string> BaseVars(DateTimeOffset now) => new() { ["now"] = WorkProfiles.Iso(now), ["timezone"] = WorkProfiles.TimezoneId() };
 
-    /// Quick connector check (Haiku, "Reply with OK.").
+    /// Real connector health from `claude mcp list` (about 15 s, no model call). False when it gave no usable answer.
+    async Task<bool> RefreshConnectorsAsync()
+    {
+        if (ClaudePath == null) return false;
+        var (exit, output) = await ClaudeRunner.CaptureAsync(ClaudePath, new[] { "mcp", "list" }, TimeSpan.FromSeconds(90));
+        var servers = McpListParser.Parse(output);
+        if (exit != 0 || servers.Count == 0) return false;
+        try { Store.Update(st => { ConnectorStatus.Record(st, servers, Clock(), authoritative: true); return 0; }); } catch { return false; }
+        return true;
+    }
+
+    /// Connector check: `claude mcp list`; if that gives nothing usable, a tiny Haiku run ("Reply with OK.") and the servers it reports.
     public async Task<RunResult> CheckAsync()
     {
         CheckRunning = true; Changed?.Invoke();
-        try { return await RunAsync("check", Settings.Models.Scan, "Reply with OK.", "read", null, null, TimeSpan.FromSeconds(120), null); }
+        try
+        {
+            if (await RefreshConnectorsAsync()) return new RunResult { Ok = true };
+            return await RunAsync("check", Settings.Models.Scan, "Reply with OK.", "read", null, null, TimeSpan.FromSeconds(120), null);
+        }
         finally { CheckRunning = false; Changed?.Invoke(); }
     }
 
@@ -151,6 +166,8 @@ public sealed class WorkEngine
             });
             Changed?.Invoke();
             foreach (var a in alerts) Alert?.Invoke(a);
+            // A run only sees connector status at its start; confirm anything not connected with a real health check.
+            if (Enum.GetValues<WorkSource>().Any(src => StatusOf(src) != SourceStatus.Connected)) { await RefreshConnectorsAsync(); Changed?.Invoke(); }
             return res;
         }
         finally { ScanRunning = false; scanGate.Release(); Changed?.Invoke(); }

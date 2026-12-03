@@ -21,7 +21,8 @@ public enum ProgressEngine {
     public static let levelXP = [0, 50, 150, 300, 450, 650, 900, 1200, 1500, 1850]
     static let starterBaseline: [ProgressTrack: Double] = [.claude: 3, .meetings: 2]
     static let dailyCap = 20.0
-    static let keepDays = 90
+    /// Daily counts are tiny, so keep them for years: XP is derived from every stored day, and dropping old days would take XP away.
+    static let keepDays = 3650
 
     public static func calendar() -> Calendar {
         var cal = Calendar(identifier: .gregorian)

@@ -93,6 +93,26 @@ public enum AlertEngine {
     }
 }
 
+/// Parses `claude mcp list`. Spec: spec/work/mcp-list-cases.json.
+public enum McpList {
+    public static func parse(_ text: String) -> [(name: String, status: String)] {
+        var out: [(name: String, status: String)] = []
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = String(raw)
+            guard let dash = line.range(of: " - ", options: .backwards), let colon = line.range(of: ": "), colon.lowerBound < dash.lowerBound else { continue }
+            let name = String(line[..<colon.lowerBound]).trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { continue }
+            let label = line[dash.upperBound...].lowercased()
+            let status: String
+            if label.contains("needs auth") { status = "needs-auth" }
+            else if label.contains("connected") && !label.contains("not connected") && !label.contains("failed") { status = "connected" }
+            else { status = "failed" }
+            out.append((name, status))
+        }
+        return out
+    }
+}
+
 /// Spec: Connector status.
 public enum ConnectorMapper {
     static let matches: [(WorkSource, [String])] = [
@@ -103,11 +123,13 @@ public enum ConnectorMapper {
     static func normalize(_ s: String) -> String { s.lowercased().replacingOccurrences(of: "_", with: " ") }
 
     /// Merge an init event's servers into the records.
-    public static func merge(_ servers: [(name: String, status: String)], into records: inout [String: ConnectorRecord], now: Date) {
+    /// `authoritative` is a real health check (`claude mcp list`): it also clears an old "connected" memory when a server is not connected now.
+    /// A run's init event is only a snapshot taken before slow servers have connected, so it can say "pending" for a healthy one.
+    public static func merge(_ servers: [(name: String, status: String)], into records: inout [String: ConnectorRecord], now: Date, authoritative: Bool = false) {
         for s in servers {
             var r = records[s.name] ?? ConnectorRecord(status: s.status, statusAt: now, connectedAt: nil)
             r.status = s.status; r.statusAt = now
-            if s.status == "connected" { r.connectedAt = now }
+            if s.status == "connected" { r.connectedAt = now } else if authoritative { r.connectedAt = nil }
             records[s.name] = r
         }
     }

@@ -335,3 +335,30 @@ public class StoreTests
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 }
+
+
+public class McpListSpecTests
+{
+    [Fact]
+    public void ParsesEveryCase()
+    {
+        foreach (var c in SpecDir.Load("mcp-list-cases.json").GetProperty("cases").EnumerateArray())
+        {
+            var got = McpListParser.Parse(c.GetProperty("input").GetString()).Select(x => x.Name + "|" + x.Status).ToList();
+            var exp = c.GetProperty("expected").EnumerateArray().Select(e => e[0].GetString() + "|" + e[1].GetString()).ToList();
+            Assert.Equal(exp, got);
+        }
+    }
+
+    [Fact]
+    public void HealthCheckTurnsPendingIntoConnectedAndClearsStaleConnected()
+    {
+        var st = new WorkState(); var now = DateTimeOffset.Now;
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai SalesforceMCP", "pending") }, now);
+        Assert.Equal(SourceStatus.Checking, ConnectorStatus.StatusOf(st, WorkSource.Salesforce, now));
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai SalesforceMCP", "connected") }, now, authoritative: true);
+        Assert.Equal(SourceStatus.Connected, ConnectorStatus.StatusOf(st, WorkSource.Salesforce, now));
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai SalesforceMCP", "needs-auth") }, now, authoritative: true);
+        Assert.Equal(SourceStatus.NeedsSignIn, ConnectorStatus.StatusOf(st, WorkSource.Salesforce, now));
+    }
+}

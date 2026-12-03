@@ -259,3 +259,33 @@ final class StoreTests: XCTestCase {
         XCTAssertNil(ClaudeAuth.parse(Data("{}".utf8), exitCode: 1))
     }
 }
+
+
+final class McpListTests: XCTestCase {
+    func testSpecCases() throws {
+        let cases = try json("mcp-list-cases.json")["cases"] as! [[String: Any]]
+        for c in cases {
+            let got = McpList.parse(c["input"] as! String).map { [$0.name, $0.status] }
+            XCTAssertEqual(got, c["expected"] as! [[String]], c["name"] as! String)
+        }
+    }
+
+    func testAuthoritativeMergeClearsStaleConnected() {
+        var recs: [String: ConnectorRecord] = [:]
+        let now = Date()
+        ConnectorMapper.merge([("claude.ai Slack", "connected")], into: &recs, now: now)
+        ConnectorMapper.merge([("claude.ai Slack", "needs-auth")], into: &recs, now: now)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.slack], .connected) // init snapshot: kept up to 24 h
+        ConnectorMapper.merge([("claude.ai Slack", "needs-auth")], into: &recs, now: now, authoritative: true)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.slack], .needsAuth)
+    }
+
+    func testPendingThenHealthCheckShowsConnected() {
+        var recs: [String: ConnectorRecord] = [:]
+        let now = Date()
+        ConnectorMapper.merge([("claude.ai SalesforceMCP", "pending")], into: &recs, now: now)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.salesforce], .pending)
+        ConnectorMapper.merge([("claude.ai SalesforceMCP", "connected")], into: &recs, now: now, authoritative: true)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.salesforce], .connected)
+    }
+}

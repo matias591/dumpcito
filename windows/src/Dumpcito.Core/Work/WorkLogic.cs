@@ -76,6 +76,30 @@ public static class MeetingPlanner
 public enum WorkSource { Slack, Email, Calendar, Confluence, Salesforce }
 public enum SourceStatus { Connected, NeedsSignIn, Checking, Missing }
 
+/// Parses `claude mcp list`. Spec: spec/work/mcp-list-cases.json.
+public static class McpListParser
+{
+    public static List<McpServer> Parse(string? text)
+    {
+        var res = new List<McpServer>();
+        foreach (var line in (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var dash = line.LastIndexOf(" - ", StringComparison.Ordinal);
+            var colon = line.IndexOf(": ", StringComparison.Ordinal);
+            if (dash < 0 || colon < 0 || colon >= dash) continue;
+            var name = line[..colon].Trim();
+            if (name.Length == 0) continue;
+            var label = line[(dash + 3)..].ToLowerInvariant();
+            string status;
+            if (label.Contains("needs auth")) status = "needs-auth";
+            else if (label.Contains("connected") && !label.Contains("not connected") && !label.Contains("failed")) status = "connected";
+            else status = "failed";
+            res.Add(new McpServer(name, status));
+        }
+        return res;
+    }
+}
+
 /// Spec: "Connector status".
 public static class ConnectorStatus
 {
@@ -92,13 +116,16 @@ public static class ConnectorStatus
 
     public static string Label(WorkSource s) => s == WorkSource.Email ? "Email" : s.ToString();
 
-    public static void Record(WorkState state, IEnumerable<McpServer> servers, DateTimeOffset now)
+    /// `authoritative` is a real health check (`claude mcp list`): it also clears an old "connected" memory when a server is not connected now.
+    /// A run's init event is only a snapshot taken before slow servers have connected, so it can say "pending" for a healthy one.
+    public static void Record(WorkState state, IEnumerable<McpServer> servers, DateTimeOffset now, bool authoritative = false)
     {
         foreach (var sv in servers)
         {
             if (!state.Connectors.TryGetValue(sv.Name, out var st)) state.Connectors[sv.Name] = st = new ServerState();
             st.Status = sv.Status;
             if (sv.Status == "connected") st.LastConnected = WorkProfiles.Iso(now);
+            else if (authoritative) st.LastConnected = null;
         }
     }
 

@@ -1,0 +1,47 @@
+{
+  "_doc": "Parsing of `claude mcp list`. Each line is '<name>: <target> - <icon> <label>'; header lines are ignored. Labels: 'Connected' -> connected, 'Needs authentication' -> needs-auth, anything else -> failed.",
+  "cases": [
+    {
+      "name": "mixed",
+      "input": "Checking MCP server health…\n\nclaude.ai Slack: https://mcp.slack.com/mcp - ✔ Connected\nclaude.ai Atlassian Rovo: https://mcp.atlassian.com/v1/mcp/authv2 - ! Needs authentication\nlocal tool: npx -y some-mcp --flag - ✘ Failed to connect\nclaude.ai SalesforceMCP: https://api.salesforce.com/platform/mcp/v1/custom/ClaudeReadOnly - ✔ Connected\n",
+      "expected": [
+        [
+          "claude.ai Slack",
+          "connected"
+        ],
+        [
+          "claude.ai Atlassian Rovo",
+          "needs-auth"
+        ],
+        [
+          "local tool",
+          "failed"
+        ],
+        [
+          "claude.ai SalesforceMCP",
+          "connected"
+        ]
+      ]
+    },
+    {
+      "name": "none",
+      "input": "No MCP servers configured. Use `claude mcp add` to add a server.\n",
+      "expected": []
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expected": []
+    },
+    {
+      "name": "not connected is failed",
+      "input": "x: http://a - ✘ Not connected\n",
+      "expected": [
+        [
+          "x",
+          "failed"
+        ]
+      ]
+    }
+  ]
+}

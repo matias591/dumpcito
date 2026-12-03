@@ -60,8 +60,9 @@ public enum ClaudeLocator {
 enum Shell {
     struct Output { var status: Int32; var stdout: String }
 
-    static func capture(_ exe: String, _ args: [String], timeout: TimeInterval, env: [String: String]? = nil) -> Output {
+    static func capture(_ exe: String, _ args: [String], timeout: TimeInterval, env: [String: String]? = nil, cwd: URL? = nil) -> Output {
         let p = Process(), out = Pipe()
+        if let cwd { p.currentDirectoryURL = cwd }
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
         if let env { p.environment = env }
