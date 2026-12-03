@@ -5,10 +5,10 @@ A small companion that lives on your desktop. It taps you when a coding agent (C
 - **Alerts that matter, driven by hooks only.** A permission prompt, a finished turn that took 20 seconds or more, a meeting about to start. Dumpcito never guesses from transcripts, idle time or window titles, so there are no phantom alerts.
 - **It finds you.** Hops to the display you are on. While it needs you it trails your cursor, and holds still when you move toward it so you can click it.
 - **Hold to talk.** Hold `Ctrl+Option+Space`, say something, and send your words plus a screenshot to a Claude Code session. Speech is recognised on your Mac.
-- **Five skins (Mac).** Jelly, Pixel, Pocket, Dumpling and Orca. Right-click Dumpcito to switch, mute sounds, pause, or replay the tour.
+- **Five skins, on Mac, Windows and Linux.** Jelly, Pixel, Pocket, Dumpling and Orca float in the corner of your screen and react to alerts. Right-click it to switch skins (on Windows and Linux also tray menu > Character), mute sounds, pause or hide it. On Mac the menu also replays the tour.
 - **Work mode (optional).** Not a coder? Dumpcito can watch Slack, email, your calendar and Salesforce through your company's Claude connectors, tell you what needs you, prepare you for meetings, and answer questions. See [Work mode](#work-mode).
 
-Two native apps: macOS 14 or later (Apple Silicon or Intel), and Windows 10/11 (x64, tray app). The Windows app is new and has had less real-world testing; see [Windows](#windows).
+Two native apps: macOS 14 or later (Apple Silicon or Intel), and Windows 10/11 (x64, tray app with the floating character). The Windows app is new and has had less real-world testing; see [Windows](#windows).
 
 ## Install
 

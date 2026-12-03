@@ -7,6 +7,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Dumpcito.Core.Buddy;
 using Dumpcito.Core.Work;
 
 namespace Dumpcito.Linux;
@@ -21,6 +22,11 @@ public partial class App : Application
     readonly Updater updater = new();
     string updateNote = "";
     IClassicDesktopStyleApplicationLifetime? lifetime;
+    BuddyWindow? buddy;
+    BuddyPrefs buddyPrefs = new();
+
+    /// Drives the floating character's expression. UI thread only. The work panel sets it while Ask runs.
+    public static MoodTracker Mood { get; } = new();
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -46,6 +52,8 @@ public partial class App : Application
                 }
             }
             work.Engine.Changed += () => Dispatcher.UIThread.Post(RebuildMenu);
+            work.Engine.Alert += a => Dispatcher.UIThread.Post(() => MoodFromAlert(a));
+            if (!Program.Smoke) StartBuddy();
             var menuTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             menuTimer.Tick += (_, _) => RebuildMenu();
             menuTimer.Start();
@@ -61,7 +69,7 @@ public partial class App : Application
                 var showTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 showTimer.Tick += (_, _) =>
                 {
-                    try { if (File.Exists(Program.ShowRequestFile)) { File.Delete(Program.ShowRequestFile); OpenMain(); } } catch { }
+                    try { if (File.Exists(Program.ShowRequestFile)) { File.Delete(Program.ShowRequestFile); if (!buddyPrefs.Visible) SetBuddyVisible(true); OpenMain(); } } catch { }
                 };
                 showTimer.Start();
             }
@@ -77,6 +85,63 @@ public partial class App : Application
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         t.Tick += (_, _) => { t.Stop(); Console.WriteLine("smoke ok"); lifetime!.Shutdown(0); };
         t.Start();
+    }
+
+    // ---- floating character ----
+
+    void StartBuddy()
+    {
+        if (Environment.GetEnvironmentVariable("DUMPCITO_NO_BUDDY") == "1") return;
+        buddyPrefs = BuddyPrefs.Load();
+        try
+        {
+            buddy = new BuddyWindow(buddyPrefs.SkinValue, Mood, new BuddyActions(
+                () => buddyPrefs.SkinValue, SetBuddySkin, OpenMain, () => SetBuddyVisible(false), Quit));
+            buddy.Failed += () => Dispatcher.UIThread.Post(() => { buddy?.Shutdown(); buddy = null; RebuildMenu(); });
+            if (buddyPrefs.Visible) buddy.ShowCharacter();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine("Dumpcito: character unavailable: " + e.Message);
+            try { buddy?.Shutdown(); } catch { }
+            buddy = null;
+        }
+    }
+
+    void SetBuddySkin(BuddySkin s)
+    {
+        buddyPrefs.SkinValue = s;
+        buddyPrefs.Save();
+        buddy?.SetSkin(s);
+        RebuildMenu();
+    }
+
+    void SetBuddyVisible(bool on)
+    {
+        buddyPrefs.Visible = on;
+        buddyPrefs.Save();
+        try { if (on) buddy?.ShowCharacter(); else buddy?.HideCharacter(); } catch (Exception e) { Console.Error.WriteLine("Dumpcito: character: " + e.Message); }
+        RebuildMenu();
+    }
+
+    /// Work alerts colour the character; the notifications themselves are unchanged (WorkHost shows those).
+    void MoodFromAlert(WorkAlert a)
+    {
+        if (work == null || !work.Enabled) return;
+        switch (a.Kind)
+        {
+            case AlertKind.Item: if (a.Item is { IsHigh: true }) Mood.Set(MoodKind.WorkHigh, 12); else Mood.Set(MoodKind.Work, 8); break;
+            case AlertKind.MeetingNudge: Mood.Set(MoodKind.Meeting, 10); break;
+            default: Mood.Set(MoodKind.Work, 8); break;
+        }
+    }
+
+    void Quit()
+    {
+        if (tray != null) tray.IsVisible = false;
+        buddy?.Shutdown(); buddy = null;
+        work?.Dispose();
+        lifetime?.Shutdown();
     }
 
     void StartTray()
@@ -122,12 +187,25 @@ public partial class App : Application
             conns.Add(Item($"{ConnectorStatus.Label(s)}: {ConnectorStatus.Describe(w.Engine.StatusOf(s))}", () => Ui.OpenUrl(ConnectorStatus.ConnectorsUrl)));
         menu.Add(new NativeMenuItem("Connections") { Menu = conns });
 
+        if (buddy != null)
+        {
+            var character = new NativeMenu();
+            foreach (var s in Enum.GetValues<BuddySkin>())
+            {
+                var skin = s;
+                character.Add(new NativeMenuItem(BuddySkins.DisplayName(skin)) { ToggleType = NativeMenuItemToggleType.Radio, IsChecked = buddyPrefs.SkinValue == skin, Command = new Cmd(() => SetBuddySkin(skin)) });
+            }
+            character.Add(new NativeMenuItemSeparator());
+            character.Add(new NativeMenuItem("Show character") { ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = buddyPrefs.Visible, Command = new Cmd(() => SetBuddyVisible(!buddyPrefs.Visible)) });
+            menu.Add(new NativeMenuItem("Character") { Menu = character });
+        }
+
         menu.Add(Item("Set up…", ShowSetup));
         if (updater.ReadyVersion is { } ready) menu.Add(Item($"Update to {ready}…", () => _ = InstallUpdate()));
         else menu.Add(Item(updateNote.Length > 0 ? "Check for updates: " + updateNote : "Check for updates", () => _ = RunUpdateCheck(manual: true)));
         menu.Add(Item("Clear work data", () => new ConfirmWindow("Delete the saved work items, meetings, briefs and the run log?", w.ClearData).Show()));
         menu.Add(new NativeMenuItemSeparator());
-        menu.Add(Item("Quit", () => { tray!.IsVisible = false; w.Dispose(); lifetime?.Shutdown(); }));
+        menu.Add(Item("Quit", Quit));
         tray.Menu = menu;
     }
 
@@ -161,7 +239,7 @@ public partial class App : Application
         updateNote = "installing…"; RebuildMenu();
         var problem = await updater.InstallAsync();
         if (problem != null) { updateNote = problem; RebuildMenu(); return; }
-        tray!.IsVisible = false; work?.Dispose(); lifetime?.Shutdown();
+        Quit();
     }
 
     static NativeMenuItem Item(string header, Action act) => new(header) { Command = new Cmd(act) };

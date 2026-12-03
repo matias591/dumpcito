@@ -85,11 +85,14 @@ public static class Ui
         "slack" => "Slack", "email" => "Email", "calendar" => "Calendar", "salesforce" => "Salesforce", "confluence" => "Confluence", "jira" => "Jira", _ => "Other",
     };
 
-    /// Bottom-right of the work area, above the taskbar.
+    /// Space kept free at the bottom-right for the floating character while it is shown, so panels and alert cards sit above it.
+    public static double CharacterReserve { get; set; }
+
+    /// Bottom-right of the work area, above the taskbar (and above the floating character).
     public static void PlaceBottomRight(Window w, double extraBottom = 0)
     {
         var area = SystemParameters.WorkArea;
         w.Left = area.Right - w.ActualWidth - 8;
-        w.Top = area.Bottom - w.ActualHeight - 8 - extraBottom;
+        w.Top = area.Bottom - w.ActualHeight - 8 - extraBottom - CharacterReserve;
     }
 }

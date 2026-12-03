@@ -116,6 +116,7 @@ public sealed class WorkPanel : Window
         asking = true; askBox.IsEnabled = false;
         answerBox.IsVisible = false; answerActions.IsVisible = false;
         progress.Text = "Working…";
+        App.Mood.Set(Dumpcito.Core.Buddy.MoodKind.AskThinking, 300);
         var resume = followUp ? lastSession : null;
         followUp = false; ToolTip.SetTip(askBox, null);
         try
@@ -126,10 +127,11 @@ public sealed class WorkPanel : Window
                 lastSession = res.SessionId; host.AnswerText = res.Text.Trim(); host.AnswerSession = res.SessionId;
                 answerBox.Text = res.Text.Trim(); answerBox.IsVisible = true; answerActions.IsVisible = true;
                 progress.Text = ""; askBox.Text = "";
+                App.Mood.Set(Dumpcito.Core.Buddy.MoodKind.AskAnswer, 6);
             }
-            else progress.Text = res.TimedOut ? "That took too long. Try a narrower question." : "Could not answer: " + res.Error;
+            else { App.Mood.Clear(); progress.Text = res.TimedOut ? "That took too long. Try a narrower question." : "Could not answer: " + res.Error; }
         }
-        catch (Exception e) { progress.Text = "Could not answer: " + e.Message; }
+        catch (Exception e) { App.Mood.Clear(); progress.Text = "Could not answer: " + e.Message; }
         finally { asking = false; askBox.IsEnabled = true; askBox.Focus(); }
     }
 

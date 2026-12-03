@@ -95,7 +95,7 @@ public sealed class AlertWindow : Window
     static void Reflow()
     {
         var area = SystemParameters.WorkArea;
-        var bottom = area.Bottom - 8;
+        var bottom = area.Bottom - 8 - Ui.CharacterReserve;
         foreach (var w in Open.ToList())
         {
             w.Left = area.Right - w.ActualWidth - 8;

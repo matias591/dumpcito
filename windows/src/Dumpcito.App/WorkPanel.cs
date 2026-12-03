@@ -84,6 +84,8 @@ public sealed class WorkPanel : Window
         asking = true; askBox.IsEnabled = false;
         answerBox.Visibility = Visibility.Collapsed; answerActions.Visibility = Visibility.Collapsed;
         progress.Text = "Working…";
+        host.SetMood(Dumpcito.Core.Buddy.MoodKind.AskThinking, 0);
+        var mood = Dumpcito.Core.Buddy.MoodKind.Error;
         var resume = followUp ? lastSession : null;
         followUp = false;
         try
@@ -95,11 +97,12 @@ public sealed class WorkPanel : Window
                 answerBox.Text = res.Text.Trim(); answerBox.Visibility = Visibility.Visible; answerActions.Visibility = Visibility.Visible;
                 progress.Text = "";
                 askBox.Text = "";
+                mood = Dumpcito.Core.Buddy.MoodKind.AskAnswer;
             }
             else progress.Text = res.TimedOut ? "That took too long. Try a narrower question." : "Could not answer: " + res.Error;
         }
         catch (Exception e) { progress.Text = "Could not answer: " + e.Message; }
-        finally { asking = false; askBox.IsEnabled = true; askBox.Focus(); }
+        finally { asking = false; askBox.IsEnabled = true; askBox.Focus(); host.SetMood(mood, 6); }
     }
 
     public void Refresh()

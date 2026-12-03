@@ -5,6 +5,7 @@ using System.Linq;
 using System.Media;
 using System.Windows.Threading;
 using Dumpcito.Core;
+using Dumpcito.Core.Buddy;
 using Dumpcito.Core.Work;
 using Forms = System.Windows.Forms;
 
@@ -24,6 +25,10 @@ public sealed class TrayController : IDisposable
     WorkHost? work;
     readonly Updater updater = new();
     string updateNote = "";
+    readonly MoodTracker mood = new();
+    BuddyPrefs prefs = new();
+    BuddyWindow? buddy;
+    bool disposed;
 
     public TrayController(System.Windows.Application app) => this.app = app;
 
@@ -36,8 +41,10 @@ public sealed class TrayController : IDisposable
         icon.ContextMenuStrip = new Forms.ContextMenuStrip();
         icon.ContextMenuStrip.Opening += (_, _) => BuildMenu();
         work = new WorkHost(app.Dispatcher);
+        work.OnMood = (k, secs) => mood.Set(k, secs);
         try { work.Start(); } catch { }
         icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) { if (work!.Enabled) work.TogglePanel(); else ShowConnect(); } };
+        StartBuddy();
         timer.Tick += (_, _) => Poll();
         timer.Start();
         _ = UpdateLoop();
@@ -55,6 +62,7 @@ public sealed class TrayController : IDisposable
             foreach (var e in events)
             {
                 (e.Kind == DetectedKind.NeedsAttention ? SystemSounds.Exclamation : SystemSounds.Asterisk).Play();
+                if (e.Kind == DetectedKind.NeedsAttention) mood.Set(MoodKind.NeedsYou, 12); else mood.Set(MoodKind.Finished, 6);
                 new AlertWindow(e).Show();
             }
         }
@@ -79,6 +87,7 @@ public sealed class TrayController : IDisposable
         }
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Connect agents…", null, (_, _) => ShowConnect());
+        AddCharacterItems(menu);
         var login = new Forms.ToolStripMenuItem("Launch at login") { Checked = AgentConnector.LaunchAtLogin, CheckOnClick = true };
         login.CheckedChanged += (_, _) => { try { AgentConnector.LaunchAtLogin = login.Checked; } catch { } };
         menu.Items.Add(login);
@@ -87,7 +96,7 @@ public sealed class TrayController : IDisposable
         else
             menu.Items.Add(new Forms.ToolStripMenuItem(updateNote.Length > 0 ? "Check for updates: " + updateNote : "Check for updates", null, async (_, _) => await RunUpdateCheck(manual: true)));
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Quit Dumpcito", null, (_, _) => { icon.Visible = false; app.Shutdown(); });
+        menu.Items.Add("Quit Dumpcito", null, (_, _) => { buddy?.DisposeWindow(); icon.Visible = false; app.Shutdown(); });
     }
 
     /// First check a minute after launch, then every six hours.
@@ -116,9 +125,54 @@ public sealed class TrayController : IDisposable
     void InstallUpdate()
     {
         var problem = updater.Install();
-        if (problem != null) { updateNote = problem; System.Windows.MessageBox.Show(problem, "Dumpcito"); return; }
+        if (problem != null) { updateNote = problem; mood.Set(MoodKind.Error, 6); System.Windows.MessageBox.Show(problem, "Dumpcito"); return; }
+        buddy?.DisposeWindow();
         icon.Visible = false;
         app.Shutdown();
+    }
+
+    // ---- floating character ----
+
+    void StartBuddy()
+    {
+        try
+        {
+            prefs = BuddyPrefs.Load();
+            buddy = new BuddyWindow(mood, prefs.SkinValue)
+            {
+                Clicked = () => { if (work!.Enabled) work.TogglePanel(); else ShowConnect(); },
+                ContextRequested = ShowCharacterMenu,
+            };
+            Ui.CharacterReserve = prefs.Visible ? 120 : 0;
+            if (prefs.Visible) buddy.Show();
+        }
+        catch { buddy = null; /* the tray keeps working without the character */ }
+    }
+
+    void ShowCharacterMenu()
+    {
+        buddy?.PrepareForMenu();
+        icon.ContextMenuStrip?.Show(Forms.Cursor.Position); // Opening rebuilds the menu
+    }
+
+    void AddCharacterItems(Forms.ContextMenuStrip menu)
+    {
+        var sub = new Forms.ToolStripMenuItem("Character");
+        foreach (var skin in Enum.GetValues<BuddySkin>())
+        {
+            var s = skin;
+            var item = new Forms.ToolStripMenuItem(BuddySkins.DisplayName(s)) { Checked = prefs.SkinValue == s, ToolTipText = BuddySkins.Tagline(s) };
+            item.Click += (_, _) =>
+            {
+                prefs.SkinValue = s; prefs.Save();
+                buddy?.SetSkin(s);
+            };
+            sub.DropDownItems.Add(item);
+        }
+        menu.Items.Add(sub);
+        var show = new Forms.ToolStripMenuItem("Show character") { Checked = prefs.Visible, CheckOnClick = true };
+        show.CheckedChanged += (_, _) => { prefs.Visible = show.Checked; prefs.Save(); Ui.CharacterReserve = show.Checked ? 120 : 0; buddy?.SetShown(show.Checked); };
+        menu.Items.Add(show);
     }
 
     void AddWorkItems(Forms.ContextMenuStrip menu)
@@ -191,5 +245,11 @@ public sealed class TrayController : IDisposable
         return Icon.FromHandle(bmp.GetHicon());
     }
 
-    public void Dispose() { timer.Stop(); work?.Dispose(); icon.Visible = false; icon.Dispose(); }
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        buddy?.DisposeWindow();
+        timer.Stop(); work?.Dispose(); icon.Visible = false; icon.Dispose();
+    }
 }

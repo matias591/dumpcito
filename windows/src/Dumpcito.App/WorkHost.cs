@@ -25,6 +25,10 @@ public sealed class WorkHost : IDisposable
 
     public bool Enabled => Engine.Settings.Enabled;
 
+    /// Lets the floating character react: (mood, seconds; 0 = until changed). Always called on the UI thread.
+    public Action<Dumpcito.Core.Buddy.MoodKind, double>? OnMood { get; set; }
+    public void SetMood(Dumpcito.Core.Buddy.MoodKind kind, double seconds) { try { OnMood?.Invoke(kind, seconds); } catch { } }
+
     /// Last answer survives the panel closing.
     public string? AnswerText { get; set; }
     public string? AnswerSession { get; set; }
@@ -102,6 +106,17 @@ public sealed class WorkHost : IDisposable
         if (!Engine.Settings.Enabled) return;
         try { Build(a).Show(); } catch { }
         System.Media.SystemSounds.Asterisk.Play();
+        MoodFor(a);
+    }
+
+    void MoodFor(WorkAlert a)
+    {
+        switch (a.Kind)
+        {
+            case AlertKind.Item: if (a.Item is { IsHigh: true }) SetMood(Dumpcito.Core.Buddy.MoodKind.WorkHigh, 12); else SetMood(Dumpcito.Core.Buddy.MoodKind.Work, 8); break;
+            case AlertKind.MeetingNudge: SetMood(Dumpcito.Core.Buddy.MoodKind.Meeting, 10); break;
+            default: SetMood(Dumpcito.Core.Buddy.MoodKind.Work, 8); break; // digest, brief, prep ready
+        }
     }
 
     AlertWindow Build(WorkAlert a)
