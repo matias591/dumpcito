@@ -10,6 +10,9 @@ namespace Dumpcito.Linux;
 public static class Program
 {
     public static bool Smoke { get; private set; }
+    /// Started by the login autostart entry: stay in the tray. A launch from the app menu always opens a window.
+    public static bool Autostart { get; private set; }
+    public static string ShowRequestFile => Path.Combine(WorkStore.DefaultDataDir, "show-request");
 
     [STAThread]
     public static int Main(string[] args)
@@ -29,6 +32,7 @@ public static class Program
             return WorkCliRunner.WorkRun(args, Environment.ProcessPath ?? "/opt/dumpcito/Dumpcito", Console.WriteLine);
 
         Smoke = args.Contains("--no-setup-smoke");
+        Autostart = args.Contains("--autostart");
 
         // Single instance: an exclusive lock file under ~/.local/share/Dumpcito (released by the OS if we die).
         FileStream? lockFile = null;
@@ -48,7 +52,9 @@ public static class Program
         }
         catch (IOException)
         {
-            Console.Error.WriteLine("Dumpcito is already running (lock held in " + WorkStore.DefaultDataDir + "). Quit it first: pkill -x Dumpcito");
+            // Already running: ask that copy to open its window (it may only be a tray icon that is hard to find).
+            Console.Error.WriteLine("Dumpcito is already running; asking it to show its window.");
+            try { File.WriteAllText(ShowRequestFile, DateTime.UtcNow.ToString("o")); } catch { }
             return 0;
         }
         catch { /* cannot lock (read-only home?): run anyway */ }

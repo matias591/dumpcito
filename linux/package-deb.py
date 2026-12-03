@@ -27,7 +27,7 @@ Categories=Utility;Office;
 StartupNotify=false
 """
 
-AUTOSTART = DESKTOP + "X-GNOME-Autostart-enabled=true\n"
+AUTOSTART = DESKTOP.replace("Exec=/opt/dumpcito/Dumpcito", "Exec=/opt/dumpcito/Dumpcito --autostart") + "X-GNOME-Autostart-enabled=true\n"
 
 
 def tar_gz(entries, mtime):
@@ -108,7 +108,7 @@ def main():
         "Section: utils\n"
         "Priority: optional\n"
         "Installed-Size: %d\n"
-        "Depends: libc6, libfontconfig1, libx11-6, libice6, libsm6\n"
+        "Depends: libc6, libfontconfig1, libx11-6, libice6, libsm6, libxext6, libxcursor1, libxrandr2, libxi6\n"
         "Recommends: libnotify-bin\n"
         "Description: Desk assistant that tells you what needs you\n"
         " Dumpcito watches Slack, email, your calendar and Salesforce through your\n"

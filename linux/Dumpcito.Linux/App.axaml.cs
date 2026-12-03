@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -33,7 +34,17 @@ public partial class App : Application
 
             work = new WorkHost();
             try { work.Start(Program.Smoke); } catch { }
-            if (Program.Smoke) RunSmoke(); else StartTray();
+            if (Program.Smoke) RunSmoke();
+            else
+            {
+                // No tray host (some desktops) must not stop the app: the window still opens.
+                try { StartTray(); }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine("Dumpcito: tray unavailable: " + e.Message);
+                    try { File.AppendAllText(Path.Combine(WorkStore.DefaultDataDir, "startup-error.log"), DateTime.Now.ToString("o") + " tray unavailable: " + e + "\n"); } catch { }
+                }
+            }
             work.Engine.Changed += () => Dispatcher.UIThread.Post(RebuildMenu);
             var menuTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             menuTimer.Tick += (_, _) => RebuildMenu();
@@ -41,8 +52,19 @@ public partial class App : Application
 
             if (!Program.Smoke) _ = UpdateLoop();
 
-            // First run: nothing is set up, so open the setup.
-            if (!Program.Smoke && !work.Enabled && work.Engine.ClaudePath == null) ShowSetup();
+            if (!Program.Smoke)
+            {
+                // A launch from the app menu always opens a window (setup, or the panel once Work is on); only the login autostart stays in the tray.
+                // Before this, a user who already had Claude installed got no window at all and a tray icon some desktops do not show.
+                if (!Program.Autostart) OpenMain();
+                // A second launch leaves a request file; this copy opens its window.
+                var showTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                showTimer.Tick += (_, _) =>
+                {
+                    try { if (File.Exists(Program.ShowRequestFile)) { File.Delete(Program.ShowRequestFile); OpenMain(); } } catch { }
+                };
+                showTimer.Start();
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }
@@ -143,6 +165,11 @@ public partial class App : Application
     }
 
     static NativeMenuItem Item(string header, Action act) => new(header) { Command = new Cmd(act) };
+
+    void OpenMain()
+    {
+        if (work != null && work.Enabled) work.ShowPanel(); else ShowSetup();
+    }
 
     void ShowSetup()
     {
