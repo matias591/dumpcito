@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "recap": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "recap"
+  ]
+}

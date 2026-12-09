@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Dumpcito.Core.Buddy;
 using Dumpcito.Core.Work;
 
 namespace Dumpcito.Linux;
@@ -22,7 +23,7 @@ public sealed class SetupWindow : Window
     string team;
     string message = "";
 
-    static readonly (string Id, string Name)[] Teams = { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("general", "Other") };
+    static readonly (string Id, string Name)[] Teams = { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("ops", "Ops"), ("general", "Other") };
 
     public SetupWindow(WorkHost host)
     {
@@ -69,6 +70,8 @@ public sealed class SetupWindow : Window
             row.Children.Add(b);
         }
         p.Children.Add(row);
+        var orcu = Ui.Text("Meet Orcu, the orca who is Dumpcito's mascot.", 12, false, Ui.Dim); orcu.Margin = new Thickness(0, 10, 0, 4); p.Children.Add(orcu);
+        var intro = Ui.Button("Watch Orcu's intro", () => Ui.OpenUrl(BuddySkins.OrcuIntroUrl)); intro.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(intro);
         p.Children.Add(Footer(null, "Next", () => { host.SetTeam(team); Go(1); }));
         return p;
     }

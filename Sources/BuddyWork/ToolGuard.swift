@@ -17,6 +17,10 @@ public enum ToolGuard {
     /// The org's custom claude.ai connector "Pipeline Buddy". `propose_update` only queues a change behind a Slack Save/Cancel tap.
     static let pipelineBuddyServer = ["claude", "ai", "pipeline", "buddy"]
 
+    /// The org's custom claude.ai connector "Ops Portal". Its read tools pass the normal rules; `production_overview` is the one
+    /// read-only tool whose name the verb list does not cover, so it gets an exact exception on this exact server.
+    static let opsPortalServer = ["claude", "ai", "ops", "portal"]
+
     public static func tokens(_ s: String) -> [String] {
         var out: [String] = []
         var piece: [Character] = []
@@ -54,6 +58,7 @@ public enum ToolGuard {
             if t == ["find", "my", "opportunities"] { return .allow }
             if t == ["propose", "update"] { return mode == .draft ? .allow : .deny }
         }
+        if tokens(server) == opsPortalServer, t == ["production", "overview"] { return .allow }
         if t.count > 1, s.contains(t[0]) { t.removeFirst() }
         if mode == .draft, t.contains("draft") || t.contains("drafts") {
             if !Set(t).isDisjoint(with: ["delete", "remove", "trash", "discard"]) { return .deny }

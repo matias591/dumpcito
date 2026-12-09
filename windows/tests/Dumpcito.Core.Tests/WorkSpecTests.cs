@@ -387,3 +387,121 @@ public class McpListSpecTests
         Assert.Contains(p.Team("sales").Examples, e => e.Contains("Update next steps"));
     }
 }
+
+public class RecapSpecTests
+{
+    static JsonElement Recap() => SpecDir.Load("schedule-cases.json").GetProperty("recap");
+    static TimeZoneInfo Zone(JsonElement c) { var o = TimeSpan.FromMinutes(c.GetProperty("offsetMinutes").GetInt32()); return TimeZoneInfo.CreateCustomTimeZone("t" + o.TotalMinutes, o, "t", "t"); }
+    static DateTimeOffset T(string s) => DateTimeOffset.Parse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal);
+    static DateTimeOffset? N(JsonElement e) => e.ValueKind == JsonValueKind.Null ? null : T(e.GetString()!);
+
+    [Fact]
+    public void ConstantsMatchSpec()
+    {
+        var r = Recap();
+        Assert.Equal(RecapSchedule.Weekday, r.GetProperty("weekday").GetInt32());
+        Assert.Equal(RecapSchedule.Hour, r.GetProperty("hour").GetInt32());
+        Assert.Equal(RecapSchedule.RetryMinutes, r.GetProperty("retryMinutes").GetInt32());
+        Assert.Equal(RecapSchedule.VisibleHours, r.GetProperty("visibleHours").GetInt32());
+        Assert.Equal(RecapSchedule.MaxLines, r.GetProperty("maxLines").GetInt32());
+        Assert.Equal(RecapSchedule.MaxOpenItems, r.GetProperty("maxOpenItems").GetInt32());
+    }
+
+    [Fact]
+    public void DueCases()
+    {
+        var cases = Recap().GetProperty("due").EnumerateArray().ToList();
+        Assert.True(cases.Count > 20);
+        foreach (var c in cases)
+        {
+            var got = RecapSchedule.IsDue(c.GetProperty("enabled").GetBoolean(), T(c.GetProperty("now").GetString()!), N(c.GetProperty("lastSuccess")),
+                c.GetProperty("recapWeek").GetString()!, N(c.GetProperty("lastAttempt")), Zone(c));
+            Assert.True(c.GetProperty("expected").GetBoolean() == got, c.GetProperty("name").GetString());
+        }
+    }
+
+    [Fact]
+    public void WeekKeyAndStart()
+    {
+        foreach (var c in Recap().GetProperty("weekKey").EnumerateArray())
+            Assert.Equal(c.GetProperty("expected").GetString(), RecapSchedule.WeekKey(T(c.GetProperty("now").GetString()!), Zone(c)));
+        foreach (var c in Recap().GetProperty("weekStart").EnumerateArray())
+            Assert.Equal(c.GetProperty("expected").GetString(), WorkProfiles.Iso(RecapSchedule.WeekStart(T(c.GetProperty("now").GetString()!), Zone(c))));
+    }
+
+    [Fact]
+    public void VisibleCleanAndOpenItems()
+    {
+        foreach (var c in Recap().GetProperty("visible").EnumerateArray())
+            Assert.True(c.GetProperty("expected").GetBoolean() == RecapSchedule.IsVisible(c.GetProperty("recap").GetString(), N(c.GetProperty("recapAt")), T(c.GetProperty("now").GetString()!)), c.GetProperty("name").GetString());
+        foreach (var c in Recap().GetProperty("clean").EnumerateArray())
+            Assert.Equal(c.GetProperty("expected").GetString(), RecapSchedule.Clean(c.GetProperty("input").GetString()));
+        foreach (var c in Recap().GetProperty("openItems").EnumerateArray())
+        {
+            var items = c.GetProperty("items").EnumerateArray().Select(i => new WorkItem { Title = i.GetProperty("title").GetString()!, From = i.GetProperty("from").GetString()! });
+            Assert.Equal(c.GetProperty("expected").GetString(), RecapSchedule.OpenItemsText(items));
+        }
+    }
+
+    [Fact]
+    public void StateRoundTripAndTemplate()
+    {
+        var st = new WorkState { Recap = "Meetings: 4", RecapWeek = "2026-W50", RecapAt = "2026-12-11T16:05:00+02:00" };
+        var back = JsonSerializer.Deserialize<WorkState>(JsonSerializer.Serialize(st, WorkJson.Options), WorkJson.Options)!;
+        Assert.Equal("Meetings: 4", back.Recap); Assert.Equal("2026-W50", back.RecapWeek);
+        Assert.True(RecapSchedule.IsVisible(back, DateTimeOffset.Parse("2026-12-12T10:00:00+02:00")));
+        Assert.False(RecapSchedule.IsVisible(back, DateTimeOffset.Parse("2026-12-15T10:00:00+02:00")));
+        Assert.Equal("", JsonSerializer.Deserialize<WorkState>("{}", WorkJson.Options)!.Recap);
+        Assert.Equal("sonnet", new WorkSettings().Models.Recap);
+
+        var p = WorkProfiles.Bundled();
+        var v = new Dictionary<string, string> { ["now"] = "N", ["timezone"] = "Z", ["weekStart"] = "W", ["openItems"] = "(none)" };
+        foreach (var team in new[] { "support", "sales", "cs", "ops", "general" })
+        {
+            var o = p.Render("recap", team, v);
+            Assert.DoesNotContain("{{", o); Assert.Contains("\"recap\"", o);
+        }
+        Assert.Contains("Ops Portal", p.Render("recap", "ops", v));
+        Assert.DoesNotContain("Ops Portal", p.Render("recap", "support", v));
+        Assert.Contains("\"recap\"", WorkProfiles.Resource("work.recap.schema.json"));
+    }
+}
+
+public class OpsTeamTests
+{
+    [Fact]
+    public void OpsPortalConnectorStatus()
+    {
+        var st = new WorkState(); var now = DateTimeOffset.Now;
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai Slack", "connected") }, now);
+        Assert.Equal(SourceStatus.Missing, ConnectorStatus.StatusOf(st, WorkSource.OpsPortal, now));
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai Ops Portal", "needs-auth") }, now);
+        Assert.Equal(SourceStatus.NeedsSignIn, ConnectorStatus.StatusOf(st, WorkSource.OpsPortal, now));
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai Ops Portal", "connected") }, now, authoritative: true);
+        Assert.Equal(SourceStatus.Connected, ConnectorStatus.StatusOf(st, WorkSource.OpsPortal, now));
+        Assert.Equal(SourceStatus.Missing, ConnectorStatus.StatusOf(st, WorkSource.PipelineBuddy, now));
+        Assert.Equal("Ops Portal", ConnectorStatus.Label(WorkSource.OpsPortal));
+    }
+
+    [Fact]
+    public void OnlyOpsMentionsOpsPortal()
+    {
+        var p = WorkProfiles.Bundled();
+        var v = new Dictionary<string, string> { ["now"] = "N", ["timezone"] = "Z", ["since"] = "S", ["until"] = "U", ["question"] = "Q", ["start"] = "T", ["title"] = "T", ["meetingId"] = "M", ["attendees"] = "A" };
+        foreach (var tpl in new[] { "scan", "prep", "ask", "phoneBrief" }) Assert.Contains("Ops Portal", p.Render(tpl, "ops", v));
+        foreach (var team in new[] { "support", "sales", "cs", "general" })
+            foreach (var tpl in new[] { "scan", "prep", "ask", "phoneBrief" }) Assert.DoesNotContain("Ops Portal", p.Render(tpl, team, v));
+        Assert.DoesNotContain("Pipeline Buddy", p.Render("scan", "ops", v));
+        Assert.Contains("What is stuck in production?", p.Team("ops").Examples);
+        Assert.Contains("Any open RMAs this week?", p.Team("ops").Examples);
+        Assert.Equal("Ops", p.Team("ops").Name);
+    }
+
+    [Fact]
+    public void GuardExactServerOnly()
+    {
+        Assert.True(ToolGuard.Classify("mcp__claude_ai_Ops_Portal__production_overview", "read"));
+        Assert.False(ToolGuard.Classify("mcp__ops_portal__production_overview", "read"));
+        Assert.False(ToolGuard.Classify("mcp__claude_ai_Ops_Portal__update_order", "draft"));
+    }
+}

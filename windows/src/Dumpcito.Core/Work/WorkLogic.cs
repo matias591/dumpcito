@@ -73,7 +73,72 @@ public static class MeetingPlanner
     public static bool IsHttps(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
 }
 
-public enum WorkSource { Slack, Email, Calendar, Confluence, Salesforce, PipelineBuddy }
+/// Spec: "Friday recap". Pure rules, no I/O. Times are converted into the given zone (default: the machine's).
+public static class RecapSchedule
+{
+    public const int Weekday = 5;          // ISO Friday
+    public const int Hour = 16;            // local, inclusive
+    public const int RetryMinutes = 60;    // after an attempt that produced no recap
+    public const int VisibleHours = 72;
+    public const int MaxLines = 12;
+    public const int MaxOpenItems = 20;
+
+    static DateTimeOffset In(DateTimeOffset t, TimeZoneInfo? tz) => TimeZoneInfo.ConvertTime(t, tz ?? TimeZoneInfo.Local);
+
+    /// ISO week of the local date, e.g. `2026-W50`.
+    public static string WeekKey(DateTimeOffset t, TimeZoneInfo? tz = null)
+    {
+        var l = In(t, tz).DateTime;
+        return $"{System.Globalization.ISOWeek.GetYear(l):D4}-W{System.Globalization.ISOWeek.GetWeekOfYear(l):D2}";
+    }
+
+    /// Monday 00:00 of the local ISO week.
+    public static DateTimeOffset WeekStart(DateTimeOffset t, TimeZoneInfo? tz = null)
+    {
+        var zone = tz ?? TimeZoneInfo.Local;
+        var l = In(t, zone).DateTime.Date;
+        var monday = DateTime.SpecifyKind(l.AddDays(-(((int)l.DayOfWeek + 6) % 7)), DateTimeKind.Unspecified);
+        return new DateTimeOffset(monday, zone.GetUtcOffset(monday));
+    }
+
+    public static bool IsDue(bool enabled, DateTimeOffset now, DateTimeOffset? lastSuccess, string recapWeek, DateTimeOffset? lastAttempt, TimeZoneInfo? tz = null)
+    {
+        if (!enabled) return false;
+        var l = In(now, tz);
+        var iso = l.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)l.DayOfWeek;
+        if (iso != Weekday || l.Hour < Hour) return false;
+        var key = WeekKey(now, tz);
+        if (recapWeek == key) return false;
+        if (lastSuccess is not { } ok || WeekKey(ok, tz) != key) return false;
+        if (lastAttempt is { } a && (now - a).TotalMinutes < RetryMinutes) return false;
+        return true;
+    }
+
+    /// The recap shows for 72 hours after it was made (Friday evening through Monday evening).
+    public static bool IsVisible(string? recap, DateTimeOffset? recapAt, DateTimeOffset now)
+    {
+        if (string.IsNullOrEmpty(recap) || recapAt is not { } at) return false;
+        var age = now - at;
+        return age >= TimeSpan.Zero && age <= TimeSpan.FromHours(VisibleHours);
+    }
+
+    /// Trim, drop blank lines, keep the first 12.
+    public static string Clean(string? text) =>
+        string.Join("\n", (text ?? "").Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).Take(MaxLines));
+
+    /// `openItems` prompt variable: `- title (from)` per stored item, first 20, or `(none)`.
+    public static string OpenItemsText(IEnumerable<WorkItem> items)
+    {
+        var lines = items.Take(MaxOpenItems).Select(i => "- " + i.Title + (string.IsNullOrEmpty(i.From) ? "" : " (" + i.From + ")")).ToList();
+        return lines.Count == 0 ? "(none)" : string.Join("\n", lines);
+    }
+
+    /// Convenience for the app: is the stored recap still showing?
+    public static bool IsVisible(WorkState st, DateTimeOffset now) =>
+        IsVisible(st.Recap, DateTimeOffset.TryParse(st.RecapAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t) ? t : null, now);
+}
+
+public enum WorkSource { Slack, Email, Calendar, Confluence, Salesforce, PipelineBuddy, OpsPortal }
 public enum SourceStatus { Connected, NeedsSignIn, Checking, Missing }
 
 /// Parses `claude mcp list`. Spec: spec/work/mcp-list-cases.json.
@@ -113,9 +178,10 @@ public static class ConnectorStatus
         [WorkSource.Confluence] = new[] { "atlassian", "confluence" },
         [WorkSource.Salesforce] = new[] { "salesforce" },
         [WorkSource.PipelineBuddy] = new[] { "pipeline buddy", "pipeline_buddy" },
+        [WorkSource.OpsPortal] = new[] { "ops portal", "ops_portal" },
     };
 
-    public static string Label(WorkSource s) => s switch { WorkSource.Email => "Email", WorkSource.PipelineBuddy => "Pipeline Buddy", _ => s.ToString() };
+    public static string Label(WorkSource s) => s switch { WorkSource.Email => "Email", WorkSource.PipelineBuddy => "Pipeline Buddy", WorkSource.OpsPortal => "Ops Portal", _ => s.ToString() };
 
     /// `authoritative` is a real health check (`claude mcp list`): it also clears an old "connected" memory when a server is not connected now.
     /// A run's init event is only a snapshot taken before slow servers have connected, so it can say "pending" for a healthy one.

@@ -3,19 +3,20 @@ import Foundation
 /// Value types shared by the work-mode engine (BuddyWork) and the UI. Spec: spec/WORK-SPEC.md.
 
 public enum WorkTeam: String, CaseIterable, Sendable, Codable {
-    case support, sales, cs, general
+    case support, sales, cs, ops, general
     public var displayName: String {
         switch self {
         case .support: "Support"
         case .sales: "Sales"
         case .cs: "Customer Success"
+        case .ops: "Ops"
         case .general: "Other"
         }
     }
 }
 
 public enum WorkSource: String, CaseIterable, Sendable, Codable {
-    case slack, email, calendar, confluence, salesforce, pipelineBuddy
+    case slack, email, calendar, confluence, salesforce, pipelineBuddy, opsPortal
     public var displayName: String {
         switch self {
         case .slack: "Slack"
@@ -24,6 +25,7 @@ public enum WorkSource: String, CaseIterable, Sendable, Codable {
         case .confluence: "Confluence"
         case .salesforce: "Salesforce"
         case .pipelineBuddy: "Pipeline Buddy"
+        case .opsPortal: "Ops Portal"
         }
     }
 }

@@ -28,7 +28,7 @@ extension BuddyMood {
         case .sent: .sent
         case .error: .error
         case let .workItem(i): i.urgency == .high ? .workHigh : .work
-        case .workDigest, .workBrief, .workPrep: .work
+        case .workDigest, .workBrief, .workRecap, .workPrep: .work
         case .askThinking: .askThinking
         case .askAnswer: .askAnswer
         }
@@ -46,6 +46,7 @@ extension BuddyMood {
         case let .workItem(i): "\(i.urgency == .high ? "Needs you" : "For you"): \(i.title)"
         case let .workDigest(n): "\(n) things for you"
         case .workBrief: "Morning brief is ready"
+        case .workRecap: "Friday recap is ready"
         case let .workPrep(_, title): "Prep ready: \(title)"
         case .askThinking: nil
         case .askAnswer: "Answer ready"
@@ -65,6 +66,7 @@ extension BuddyMood {
         case let .workItem(i): "\(i.urgency == .high ? "Needs you" : "For you"): \(i.title)"
         case let .workDigest(n): "\(n) things for you"
         case .workBrief: "Morning brief ready"
+        case .workRecap: "Friday recap ready"
         case let .workPrep(_, title): "Prep ready: \(title)"
         case .askThinking: "Asking Claude"
         case .askAnswer: "Answer ready"

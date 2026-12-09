@@ -72,6 +72,12 @@ struct PurposeView: View {
             }
             .padding(.horizontal, 40)
             Text("You can set up the other one later from the menu.").font(BuddyFont.meta).foregroundStyle(theme.ink3)
+            VStack(spacing: 2) {
+                Text("Meet Orcu, the orca who is Dumpcito's mascot.").font(BuddyFont.meta).foregroundStyle(theme.ink2)
+                if let url = URL(string: BuddySkin.orcuIntroURL) {
+                    Link("Watch Orcu's intro", destination: url).font(BuddyFont.meta)
+                }
+            }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

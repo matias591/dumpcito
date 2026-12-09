@@ -20,6 +20,12 @@ public struct PrepOutcome: Sendable {
     public var meetingId = ""
 }
 
+public struct RecapOutcome: Sendable {
+    public var ok = false
+    public var error: String?
+    public var text = ""
+}
+
 public struct AskOutcome: Sendable {
     public var ok = false
     public var error: String?
@@ -189,6 +195,44 @@ public final class WorkEngine: @unchecked Sendable {
             let prep = WorkPrep(brief: (o["brief"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), links: links)
             mutateState { $0.preps[meeting.id] = prep }
             out.prep = prep; out.ok = true
+        } catch { out.error = error.localizedDescription }
+        return out
+    }
+
+    // MARK: Recap
+
+    /// Spec: "Friday recap". True when the weekly recap should run now.
+    public func recapDue(now: Date = Date()) -> Bool {
+        let s = store.loadSettings(), st = store.loadState()
+        return RecapSchedule.isDue(enabled: s.enabled, now: now, lastSuccess: st.lastSuccess, recapWeek: st.recapWeek, lastAttempt: st.recapAttempt)
+    }
+
+    /// One extra read-only Sonnet run that writes "what I handled this week". Stored next to the brief.
+    public func recap(now: Date = Date(), onProgress: (@Sendable (String) -> Void)? = nil) async -> RecapOutcome {
+        var out = RecapOutcome()
+        let settings = store.loadSettings()
+        do {
+            let profiles = try WorkResources.loadProfiles(paths: store.paths)
+            await gate.enter()
+            defer { Task { await gate.leave() } }
+            // Re-check inside the gate: a second caller must not run it again.
+            guard recapDue(now: now) else { out.error = "Not due"; return out }
+            let state = store.loadState()
+            mutateState { $0.recapAttempt = now }
+            guard profiles.templates["recap"]?.isEmpty == false else { out.error = "The profiles file has no recap template"; return out }
+            var vars = commonVars(now: now)
+            vars["weekStart"] = WorkDates.string(RecapSchedule.weekStart(now))
+            vars["openItems"] = RecapSchedule.openItemsText(state.items)
+            let prompt = profiles.render("recap", team: settings.team, vars: vars)
+            let run = try await execute(kind: "recap", model: settings.models.recap, prompt: prompt, mode: .read,
+                                        schemaName: "recap.schema.json", timeout: 300, onProgress: onProgress)
+            guard run.ok, let d = run.structured, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+                out.error = run.error ?? "Recap result unreadable"; return out
+            }
+            let text = RecapSchedule.clean(o["recap"] as? String ?? "")
+            guard !text.isEmpty else { out.error = "Recap was empty"; return out }
+            mutateState { $0.recap = text; $0.recapWeek = RecapSchedule.weekKey(now); $0.recapAt = now }
+            out.text = text; out.ok = true
         } catch { out.error = error.localizedDescription }
         return out
     }

@@ -45,7 +45,7 @@ final class RenderTests: XCTestCase {
     }
 
     func testValuesAreNotRescanned() throws {
-        let p = WorkProfiles(templates: ["t": "Q: {{question}} / {{missing}}|"], teams: [WorkTeamProfile(id: "general", name: "G", scan: "", prep: "", phone: "", ask: "", examples: [])])
+        let p = WorkProfiles(templates: ["t": "Q: {{question}} / {{missing}}|"], teams: [WorkTeamProfile(id: "general", name: "G", scan: "", prep: "", phone: "", ask: "", recap: "", examples: [])])
         XCTAssertEqual(p.render("t", team: "general", vars: ["question": "{{now}}"]), "Q: {{now}} / |")
     }
 
@@ -312,5 +312,134 @@ final class McpListTests: XCTestCase {
             for tpl in ["scan", "prep", "ask", "phoneBrief"] { XCTAssertFalse(profiles.render(tpl, team: team, vars: vars).contains("Pipeline Buddy"), "\(team) \(tpl)") }
         }
         XCTAssertTrue(profiles.team("sales").examples.contains { $0.contains("Update next steps") })
+    }
+}
+
+final class RecapTests: XCTestCase {
+    private func recap() throws -> [String: Any] { try json("schedule-cases.json")["recap"] as! [String: Any] }
+    private func tz(_ c: [String: Any]) -> TimeZone { TimeZone(secondsFromGMT: (c["offsetMinutes"] as! Int) * 60)! }
+    private func date(_ s: String) -> Date { WorkDates.parse(s)! }
+
+    func testConstantsMatchSpec() throws {
+        let r = try recap()
+        XCTAssertEqual(RecapSchedule.weekday, r["weekday"] as? Int)
+        XCTAssertEqual(RecapSchedule.hour, r["hour"] as? Int)
+        XCTAssertEqual(RecapSchedule.retryMinutes, r["retryMinutes"] as? Int)
+        XCTAssertEqual(RecapSchedule.visibleHours, r["visibleHours"] as? Int)
+        XCTAssertEqual(RecapSchedule.maxLines, r["maxLines"] as? Int)
+        XCTAssertEqual(RecapSchedule.maxOpenItems, r["maxOpenItems"] as? Int)
+    }
+
+    func testDueCases() throws {
+        let cases = try recap()["due"] as! [[String: Any]]
+        XCTAssertGreaterThan(cases.count, 20)
+        for c in cases {
+            let got = RecapSchedule.isDue(enabled: c["enabled"] as! Bool, now: date(c["now"] as! String),
+                                          lastSuccess: (c["lastSuccess"] as? String).map(date), recapWeek: c["recapWeek"] as! String,
+                                          lastAttempt: (c["lastAttempt"] as? String).map(date), timeZone: tz(c))
+            XCTAssertEqual(got, c["expected"] as? Bool, c["name"] as! String)
+        }
+    }
+
+    func testWeekKeyAndStart() throws {
+        for c in try recap()["weekKey"] as! [[String: Any]] {
+            XCTAssertEqual(RecapSchedule.weekKey(date(c["now"] as! String), timeZone: tz(c)), c["expected"] as? String, c["now"] as! String)
+        }
+        for c in try recap()["weekStart"] as! [[String: Any]] {
+            let start = RecapSchedule.weekStart(date(c["now"] as! String), timeZone: tz(c))
+            XCTAssertEqual(WorkDates.string(start, timeZone: tz(c)), c["expected"] as? String, c["now"] as! String)
+        }
+    }
+
+    func testVisibleCleanAndOpenItems() throws {
+        for c in try recap()["visible"] as! [[String: Any]] {
+            XCTAssertEqual(RecapSchedule.isVisible(recap: c["recap"] as! String, recapAt: (c["recapAt"] as? String).map(date), now: date(c["now"] as! String)),
+                           c["expected"] as? Bool, c["name"] as! String)
+        }
+        for c in try recap()["clean"] as! [[String: Any]] {
+            XCTAssertEqual(RecapSchedule.clean(c["input"] as! String), c["expected"] as? String, c["name"] as! String)
+        }
+        for c in try recap()["openItems"] as! [[String: Any]] {
+            let items = (c["items"] as! [[String: String]]).map { WorkItem(id: $0["title"]!, source: "other", title: $0["title"]!, from: $0["from"]!, urgency: .normal) }
+            XCTAssertEqual(RecapSchedule.openItemsText(items), c["expected"] as? String, c["name"] as! String)
+        }
+    }
+
+    func testStateRoundTripAndOldStateLoads() throws {
+        var st = WorkState()
+        st.recap = "Meetings: 4"; st.recapWeek = "2026-W50"; st.recapAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        let back = try d.decode(WorkState.self, from: e.encode(st))
+        XCTAssertEqual(back.recap, "Meetings: 4"); XCTAssertEqual(back.recapWeek, "2026-W50"); XCTAssertNotNil(back.recapAt)
+        let old = try d.decode(WorkState.self, from: Data("{}".utf8))
+        XCTAssertEqual(old.recap, ""); XCTAssertNil(old.recapAt)
+        XCTAssertEqual(WorkSettings.Models().recap, "sonnet")
+    }
+
+    func testRecapTemplateAndTeamFocus() throws {
+        let profiles = try WorkProfiles.parse(Data(contentsOf: specDir.appendingPathComponent("profiles.json")))
+        XCTAssertNotNil(profiles.templates["recap"])
+        let vars = ["now": "N", "timezone": "Z", "weekStart": "W", "openItems": "(none)"]
+        for t in ["support", "sales", "cs", "ops", "general"] {
+            let out = profiles.render("recap", team: t, vars: vars)
+            XCTAssertFalse(out.contains("{{"), t)
+            XCTAssertTrue(out.contains("\"recap\""), t)
+        }
+        XCTAssertTrue(profiles.render("recap", team: "ops", vars: vars).contains("Ops Portal"))
+        XCTAssertFalse(profiles.render("recap", team: "support", vars: vars).contains("Ops Portal"))
+        let schema = try JSONSerialization.jsonObject(with: Data(contentsOf: specDir.appendingPathComponent("recap.schema.json"))) as! [String: Any]
+        XCTAssertEqual(schema["required"] as? [String], ["recap"])
+    }
+}
+
+final class OpsTeamTests: XCTestCase {
+    func testOpsPortalConnectorStatus() {
+        var recs: [String: ConnectorRecord] = [:]
+        let now = Date()
+        ConnectorMapper.merge([("claude.ai Slack", "connected")], into: &recs, now: now)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.opsPortal], .missing)
+        ConnectorMapper.merge([("claude.ai Ops Portal", "needs-auth")], into: &recs, now: now)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.opsPortal], .needsAuth)
+        ConnectorMapper.merge([("claude.ai Ops Portal", "connected")], into: &recs, now: now, authoritative: true)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.opsPortal], .connected)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.pipelineBuddy], .missing)
+        XCTAssertEqual(WorkSource.opsPortal.displayName, "Ops Portal")
+        XCTAssertEqual(WorkTeam.ops.displayName, "Ops")
+        XCTAssertEqual(WorkTeam(rawValue: "ops"), .ops)
+    }
+
+    func testOnlyOpsMentionsOpsPortal() throws {
+        let profiles = try WorkProfiles.parse(Data(contentsOf: specDir.appendingPathComponent("profiles.json")))
+        let vars = ["now": "N", "timezone": "Z", "since": "S", "until": "U", "question": "Q", "start": "T", "title": "T", "meetingId": "M", "attendees": "A"]
+        for tpl in ["scan", "prep", "ask", "phoneBrief"] { XCTAssertTrue(profiles.render(tpl, team: "ops", vars: vars).contains("Ops Portal"), tpl) }
+        for team in ["support", "sales", "cs", "general"] {
+            for tpl in ["scan", "prep", "ask", "phoneBrief"] { XCTAssertFalse(profiles.render(tpl, team: team, vars: vars).contains("Ops Portal"), "\(team) \(tpl)") }
+        }
+        XCTAssertFalse(profiles.render("scan", team: "ops", vars: vars).contains("Pipeline Buddy"))
+        let ex = profiles.team("ops").examples
+        XCTAssertTrue(ex.contains("What is stuck in production?")); XCTAssertTrue(ex.contains("Any open RMAs this week?"))
+        XCTAssertEqual(profiles.team("ops").name, "Ops")
+    }
+
+    func testGuardTokens() {
+        XCTAssertEqual(ToolGuard.classify("mcp__claude_ai_Ops_Portal__production_overview", mode: .read), .allow)
+        XCTAssertEqual(ToolGuard.classify("mcp__ops_portal__production_overview", mode: .read), .deny)
+        XCTAssertEqual(ToolGuard.classify("mcp__claude_ai_Ops_Portal__update_order", mode: .draft), .deny)
+    }
+}
+
+final class DefaultSkinTests: XCTestCase {
+    func testFreshInstallStartsWithOrcuAndSavedSkinsAreKept() async throws {
+        XCTAssertEqual(BuddySkin.defaultSkin, .orcu)
+        XCTAssertEqual(BuddySkin.resolve(saved: nil), .orcu)
+        XCTAssertEqual(BuddySkin.resolve(saved: "not-a-skin"), .orcu)
+        XCTAssertEqual(BuddySkin.resolve(saved: "jelly"), .jelly)
+        XCTAssertEqual(BuddySkin.resolve(saved: "dog"), .dog)
+        await MainActor.run {
+            XCTAssertEqual(BuddySettings().skin, .orcu)
+            XCTAssertEqual(BuddyModel().skin, .orcu)
+        }
+        XCTAssertEqual(BuddySkin.orcuIntroURL, "https://knowledge.bizzdev.app/")
     }
 }

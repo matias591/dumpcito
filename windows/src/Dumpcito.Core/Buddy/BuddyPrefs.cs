@@ -6,7 +6,7 @@ namespace Dumpcito.Core.Buddy;
 /// What the floating character remembers between runs: the skin and whether it is shown. Stored as JSON next to the work data.
 public sealed class BuddyPrefs
 {
-    public string Skin { get; set; } = nameof(BuddySkin.Jelly);
+    public string Skin { get; set; } = BuddySkins.Default.ToString();
     public bool Visible { get; set; } = true;
     public bool Sounds { get; set; } = true;
     /// The user switched Launch at login off on purpose; otherwise Dumpcito keeps it on.

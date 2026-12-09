@@ -19,6 +19,8 @@ public enum BuddyMood: Equatable, Sendable {
     case workDigest(Int)
     /// A new morning brief is ready.
     case workBrief(String)
+    /// The Friday recap ("what I handled this week") is ready.
+    case workRecap(String)
     /// Meeting prep is ready (meeting id and title).
     case workPrep(meetingID: String, title: String)
     case askThinking(String)
@@ -36,6 +38,7 @@ public enum BuddyMood: Equatable, Sendable {
         case let (.workItem(a), .workItem(b)): return a == b
         case let (.workDigest(a), .workDigest(b)): return a == b
         case let (.workBrief(a), .workBrief(b)): return a == b
+        case let (.workRecap(a), .workRecap(b)): return a == b
         case let (.workPrep(a, _), .workPrep(b, _)): return a == b
         case let (.askThinking(a), .askThinking(b)): return a == b
         case let (.askAnswer(a), .askAnswer(b)): return a == b
@@ -50,7 +53,7 @@ public enum BuddyMood: Equatable, Sendable {
 public final class BuddyModel {
     public var mood: BuddyMood = .idle
     /// Selected look. The app persists it; the UI redraws when it changes.
-    public var skin: BuddySkin = .jelly
+    public var skin: BuddySkin = BuddySkin.defaultSkin
     /// 1...5, from the progress game. Grows the character slightly; 1 when levels are off.
     public var stage = 1
     /// Chat/pick panel expanded by click. Collapsed = only the character.
@@ -58,6 +61,8 @@ public final class BuddyModel {
     public var liveSessions: [AgentSession] = []
     public var recentSessions: [AgentSession] = []
     public var nextMeeting: MeetingEvent?
+    /// Every meeting still to come or running today (Work mode), for the Today card.
+    public var workMeetings: [MeetingEvent] = []
     /// Which screen quadrant the host window sits in, so surfaces open toward the screen centre.
     public var anchoredTop = false
     public var anchoredLeading = false
@@ -67,6 +72,10 @@ public final class BuddyModel {
     public var workItems: [WorkItem] = []
     /// Today's morning brief, empty when none.
     public var workBrief = ""
+    /// The Friday recap text while it is still current (see WORK-SPEC "Friday recap"), empty when none.
+    public var workRecap = ""
+    /// The recap is expanded in the panel's brief area.
+    public var workRecapOpen = false
     /// Prep briefs by meeting id.
     public var workPreps: [String: WorkPrep] = [:]
     /// Meeting ids whose prep is being written right now.

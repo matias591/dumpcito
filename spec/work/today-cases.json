@@ -1,0 +1,133 @@
+{
+  "note": "Today card rules (pure functions, no I/O). Run by Tests/WorkTests/TodayTests.swift and windows/tests/Dumpcito.Core.Tests/TodayTests.cs. 'Today' = the calendar day of `now` in the UTC offset written in `now`. meetingsToday counts meetings that start today and have not ended. needYou counts high+normal items (low is for information only and never ranked). Items rank high before normal, newest `at` first, missing/unparseable `at` last, then id ascending. top = first 3 ranked ids; more = needYou - 3 (min 0). next = earliest-starting meeting with end > now (any day), minutes = whole minutes until start rounded up (0 once started), until = 'now' | 'in N min' (<60) | 'in H h' / 'in H h M min' (<24h) | 'in D d'; join = joinUrl is https; prep = id is in `preps`. briefLine = first non-blank line of brief, trimmed. Header: 'Today: <no meetings|1 meeting|N meetings>, <nothing needs you|1 thing needs you|N things need you>'.",
+  "cases": [
+    {
+      "name": "mixed day: ranking, ties, low excluded, ended meeting not counted",
+      "now": "2026-12-09T09:00:00+02:00",
+      "meetings": [
+        { "id": "m3", "title": "Ops sync", "start": "2026-12-09T14:00:00+02:00", "end": "2026-12-09T15:00:00+02:00", "joinUrl": "http://insecure.example.com/j/1" },
+        { "id": "m0", "title": "Standup", "start": "2026-12-09T08:00:00+02:00", "end": "2026-12-09T08:30:00+02:00", "joinUrl": "https://zoom.us/j/0" },
+        { "id": "m2", "title": "Renewal call", "start": "2026-12-09T11:00:00+02:00", "end": "2026-12-09T11:30:00+02:00", "joinUrl": "" },
+        { "id": "m1", "title": "Design review", "start": "2026-12-09T09:30:00+02:00", "end": "2026-12-09T10:00:00+02:00", "joinUrl": "https://zoom.us/j/1" }
+      ],
+      "items": [
+        { "id": "a", "urgency": "high", "at": "2026-12-09T08:00:00+02:00" },
+        { "id": "b", "urgency": "normal", "at": "2026-12-09T08:50:00+02:00" },
+        { "id": "c", "urgency": "high", "at": "2026-12-09T08:30:00+02:00" },
+        { "id": "d", "urgency": "normal", "at": "2026-12-09T07:00:00+02:00" },
+        { "id": "e", "urgency": "low", "at": "2026-12-09T08:59:00+02:00" },
+        { "id": "f", "urgency": "high", "at": "" },
+        { "id": "g", "urgency": "normal", "at": "2026-12-09T08:50:00+02:00" }
+      ],
+      "preps": ["m1"],
+      "brief": "\n  09:30 Design review (prep ready)\nOpen: five things",
+      "expected": {
+        "header": "Today: 3 meetings, 6 things need you",
+        "meetingsToday": 3, "needYou": 6, "empty": false,
+        "next": { "id": "m1", "minutes": 30, "until": "in 30 min", "join": true, "prep": true },
+        "top": ["c", "a", "f"], "more": 3,
+        "briefLine": "09:30 Design review (prep ready)"
+      }
+    },
+    {
+      "name": "singular wording, meeting already started",
+      "now": "2026-12-09T09:00:00+02:00",
+      "meetings": [ { "id": "m1", "title": "1:1", "start": "2026-12-09T09:00:00+02:00", "end": "2026-12-09T09:30:00+02:00", "joinUrl": "https://meet.google.com/abc" } ],
+      "items": [ { "id": "x", "urgency": "normal", "at": "2026-12-09T08:00:00+02:00" } ],
+      "preps": [],
+      "brief": "",
+      "expected": {
+        "header": "Today: 1 meeting, 1 thing needs you",
+        "meetingsToday": 1, "needYou": 1, "empty": false,
+        "next": { "id": "m1", "minutes": 0, "until": "now", "join": true, "prep": false },
+        "top": ["x"], "more": 0, "briefLine": ""
+      }
+    },
+    {
+      "name": "empty",
+      "now": "2026-12-09T09:00:00+02:00",
+      "meetings": [], "items": [], "preps": [], "brief": null,
+      "expected": {
+        "header": "Today: no meetings, nothing needs you",
+        "meetingsToday": 0, "needYou": 0, "empty": true,
+        "next": null, "top": [], "more": 0, "briefLine": ""
+      }
+    },
+    {
+      "name": "only low items and a meeting tomorrow: still empty, next is tomorrow",
+      "now": "2026-12-09T09:00:00+02:00",
+      "meetings": [ { "id": "t1", "title": "Tomorrow", "start": "2026-12-10T09:30:00+02:00", "end": "2026-12-10T10:00:00+02:00", "joinUrl": "" } ],
+      "items": [ { "id": "l1", "urgency": "low", "at": "2026-12-09T08:00:00+02:00" } ],
+      "preps": [],
+      "brief": "Quiet day",
+      "expected": {
+        "header": "Today: no meetings, nothing needs you",
+        "meetingsToday": 0, "needYou": 0, "empty": true,
+        "next": { "id": "t1", "minutes": 1470, "until": "in 1 d", "join": false, "prep": false },
+        "top": [], "more": 0, "briefLine": "Quiet day"
+      }
+    },
+    {
+      "name": "today is the day in now's offset, not UTC",
+      "now": "2026-12-09T23:30:00+02:00",
+      "meetings": [
+        { "id": "after-midnight", "title": "Late", "start": "2026-12-09T22:00:00Z", "end": "2026-12-09T22:30:00Z", "joinUrl": "" },
+        { "id": "tonight", "title": "Now", "start": "2026-12-09T21:30:00Z", "end": "2026-12-09T22:15:00Z", "joinUrl": "https://zoom.us/j/9" }
+      ],
+      "items": [], "preps": ["tonight", "after-midnight"], "brief": "",
+      "expected": {
+        "header": "Today: 1 meeting, nothing needs you",
+        "meetingsToday": 1, "needYou": 0, "empty": true,
+        "next": { "id": "tonight", "minutes": 0, "until": "now", "join": true, "prep": true },
+        "top": [], "more": 0, "briefLine": ""
+      }
+    },
+    {
+      "name": "minutes round up; hours and minutes label",
+      "now": "2026-12-09T09:00:30+02:00",
+      "meetings": [ { "id": "k1", "title": "Later", "start": "2026-12-09T10:05:00+02:00", "end": "2026-12-09T11:00:00+02:00", "joinUrl": "" } ],
+      "items": [], "preps": [], "brief": "",
+      "expected": {
+        "header": "Today: 1 meeting, nothing needs you",
+        "meetingsToday": 1, "needYou": 0, "empty": true,
+        "next": { "id": "k1", "minutes": 65, "until": "in 1 h 5 min", "join": false, "prep": false },
+        "top": [], "more": 0, "briefLine": ""
+      }
+    },
+    {
+      "name": "whole hours label and equal start tie-break by id",
+      "now": "2026-12-09T09:00:30+02:00",
+      "meetings": [
+        { "id": "z", "title": "Z", "start": "2026-12-09T11:00:30+02:00", "end": "2026-12-09T12:00:00+02:00", "joinUrl": "" },
+        { "id": "b", "title": "B", "start": "2026-12-09T11:00:30+02:00", "end": "2026-12-09T12:00:00+02:00", "joinUrl": "" },
+        { "id": "ended", "title": "Ended", "start": "2026-12-09T08:00:00+02:00", "end": "2026-12-09T09:00:00+02:00", "joinUrl": "" }
+      ],
+      "items": [], "preps": [], "brief": "",
+      "expected": {
+        "header": "Today: 2 meetings, nothing needs you",
+        "meetingsToday": 2, "needYou": 0, "empty": true,
+        "next": { "id": "b", "minutes": 120, "until": "in 2 h", "join": false, "prep": false },
+        "top": [], "more": 0, "briefLine": ""
+      }
+    },
+    {
+      "name": "five normal items: newest three on top, 2 more; high beats newer normal",
+      "now": "2026-12-09T09:00:00+02:00",
+      "meetings": [],
+      "items": [
+        { "id": "n1", "urgency": "normal", "at": "2026-12-09T08:55:00+02:00" },
+        { "id": "n2", "urgency": "normal", "at": "2026-12-09T08:45:00+02:00" },
+        { "id": "n3", "urgency": "normal", "at": "2026-12-09T08:35:00+02:00" },
+        { "id": "n4", "urgency": "normal", "at": "2026-12-09T08:25:00+02:00" },
+        { "id": "h1", "urgency": "high", "at": "2026-12-08T09:00:00+02:00" },
+        { "id": "n5", "urgency": "normal", "at": "not a date" }
+      ],
+      "preps": [], "brief": "",
+      "expected": {
+        "header": "Today: no meetings, 6 things need you",
+        "meetingsToday": 0, "needYou": 6, "empty": false,
+        "next": null, "top": ["h1", "n1", "n2"], "more": 3, "briefLine": ""
+      }
+    }
+  ]
+}

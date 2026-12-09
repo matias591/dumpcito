@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Dumpcito.Core.Work;
 
-public enum AlertKind { Item, Digest, Brief, MeetingNudge, PrepReady }
+public enum AlertKind { Item, Digest, Brief, MeetingNudge, PrepReady, Recap }
 
 public sealed record WorkAlert(AlertKind Kind, WorkItem? Item = null, WorkMeeting? Meeting = null, int Count = 0, string? Text = null);
 
@@ -22,7 +22,8 @@ public sealed class WorkEngine
 
     readonly SemaphoreSlim scanGate = new(1, 1);
     DateTimeOffset authChecked = DateTimeOffset.MinValue;
-    string? scanSchema, prepSchema;
+    string? scanSchema, prepSchema, recapSchema;
+    int recapQueued;
 
     public bool ScanRunning { get; private set; }
     public bool CheckRunning { get; private set; }
@@ -195,6 +196,44 @@ public sealed class WorkEngine
         finally { scanGate.Release(); }
     }
 
+    // ---- Friday recap ----
+
+    /// Spec: "Friday recap". True when the weekly recap should run now.
+    public bool RecapDue(DateTimeOffset now, TimeZoneInfo? tz = null)
+    {
+        var st = Store.LoadState();
+        return RecapSchedule.IsDue(Settings.Enabled, now, WorkMeeting.Parse(st.LastScanSuccess), st.RecapWeek, WorkMeeting.Parse(st.LastRecapAttempt), tz);
+    }
+
+    /// One extra read-only Sonnet run that writes "what I handled this week". Stored next to the brief; shows an alert when ready.
+    public async Task<bool> RecapAsync()
+    {
+        await scanGate.WaitAsync();
+        try
+        {
+            var now = Clock();
+            if (ClaudePath == null || !RecapDue(now)) return false;   // re-checked inside the gate: a second caller must not run it again
+            var state = Store.LoadState();
+            Store.Update(st => { st.LastRecapAttempt = WorkProfiles.Iso(now); return 0; });
+            if (!Profiles.Templates.TryGetValue("recap", out var tpl) || string.IsNullOrEmpty(tpl)) return false;
+            var vars = BaseVars(now);
+            vars["weekStart"] = WorkProfiles.Iso(RecapSchedule.WeekStart(now));
+            vars["openItems"] = RecapSchedule.OpenItemsText(state.Items);
+            var res = await RunAsync("recap", Settings.Models.Recap, Profiles.Render("recap", Settings.Team, vars), "read", Schema(ref recapSchema, "work.recap.schema.json"), null, TimeSpan.FromSeconds(300), null);
+            if (!res.Ok || res.Structured is not { } so) return false;
+            RecapResult? r = null;
+            try { r = JsonSerializer.Deserialize<RecapResult>(so.GetRawText(), WorkJson.Options); } catch { }
+            var text = RecapSchedule.Clean(r?.Recap);
+            if (text.Length == 0) return false;
+            var done = Clock();
+            Store.Update(st => { st.Recap = text; st.RecapWeek = RecapSchedule.WeekKey(done); st.RecapAt = WorkProfiles.Iso(done); return 0; });
+            Changed?.Invoke();
+            Alert?.Invoke(new WorkAlert(AlertKind.Recap, Text: text));
+            return true;
+        }
+        finally { scanGate.Release(); }
+    }
+
     // ---- scheduler tick (every 30 s, no Claude call unless a scan or prep is due) ----
 
     public void Tick()
@@ -210,8 +249,18 @@ public sealed class WorkEngine
 
         MeetingTick(now);
 
-        var state = Store.LoadState();
         if (scanGate.CurrentCount == 0) return;
+        if (RecapDue(now) && Interlocked.Exchange(ref recapQueued, 1) == 0)
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (Auth == null || !Auth.SignedIn || now - authChecked > TimeSpan.FromMinutes(10)) await RefreshAuthAsync();
+                    if (Auth is { SignedIn: true }) await RecapAsync();
+                }
+                finally { Interlocked.Exchange(ref recapQueued, 0); }
+            });
+        var state = Store.LoadState();
         if (!WorkSchedule.IsActive(Settings, now.LocalDateTime) || !WorkSchedule.IsDue(state, Settings, now)) return;
         _ = Task.Run(async () =>
         {

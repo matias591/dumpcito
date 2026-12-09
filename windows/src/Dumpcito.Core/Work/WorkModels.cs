@@ -20,6 +20,7 @@ public sealed class WorkModelSettings
     public string Scan { get; set; } = "haiku";
     public string Prep { get; set; } = "sonnet";
     public string Ask { get; set; } = "sonnet";
+    public string Recap { get; set; } = "sonnet";
 }
 
 public sealed class WorkSettings
@@ -89,6 +90,11 @@ public sealed class ScanResult
     public List<string> Unavailable { get; set; } = new();
 }
 
+public sealed class RecapResult
+{
+    public string Recap { get; set; } = "";
+}
+
 public sealed class PrepResult
 {
     public string Brief { get; set; } = "";
@@ -116,6 +122,11 @@ public sealed class WorkState
     public Dictionary<string, PrepEntry> Preps { get; set; } = new();
     public string Brief { get; set; } = "";
     public string BriefDate { get; set; } = "";
+    /// The Friday recap ("what I handled this week"), the ISO week key of the last one made (2026-W50), when it was made, and the last attempt.
+    public string Recap { get; set; } = "";
+    public string RecapWeek { get; set; } = "";
+    public string? RecapAt { get; set; }
+    public string? LastRecapAttempt { get; set; }
     public List<string> Unavailable { get; set; } = new();
     public Dictionary<string, ServerState> Connectors { get; set; } = new();
     public string? LastScanAttempt { get; set; }

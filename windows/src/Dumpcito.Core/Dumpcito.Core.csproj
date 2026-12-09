@@ -10,5 +10,6 @@
     <EmbeddedResource Include="..\..\..\spec\work\profiles.json" LogicalName="work.profiles.json" />
     <EmbeddedResource Include="..\..\..\spec\work\scan.schema.json" LogicalName="work.scan.schema.json" />
     <EmbeddedResource Include="..\..\..\spec\work\prep.schema.json" LogicalName="work.prep.schema.json" />
+    <EmbeddedResource Include="..\..\..\spec\work\recap.schema.json" LogicalName="work.recap.schema.json" />
   </ItemGroup>
 </Project>

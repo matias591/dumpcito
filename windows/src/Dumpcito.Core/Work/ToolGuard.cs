@@ -19,6 +19,10 @@ public static class ToolGuard
     /// The org's custom claude.ai connector "Pipeline Buddy". `propose_update` only queues a change behind a Slack Save/Cancel tap.
     static readonly string[] PipelineBuddyServer = { "claude", "ai", "pipeline", "buddy" };
 
+    /// The org's custom claude.ai connector "Ops Portal". Its read tools pass the normal rules; `production_overview` is the one
+    /// read-only tool whose name the verb list does not cover, so it gets an exact exception on this exact server.
+    static readonly string[] OpsPortalServer = { "claude", "ai", "ops", "portal" };
+
     public static List<string> Tokens(string s)
     {
         var result = new List<string>();
@@ -59,6 +63,7 @@ public static class ToolGuard
             if (t.SequenceEqual(new[] { "find", "my", "opportunities" })) return true;
             if (t.SequenceEqual(new[] { "propose", "update" })) return mode == "draft";
         }
+        if (Tokens(server).SequenceEqual(OpsPortalServer) && t.SequenceEqual(new[] { "production", "overview" })) return true;
         if (t.Count > 1 && s.Contains(t[0])) t.RemoveAt(0);
 
         if (mode == "draft" && (t.Contains("draft") || t.Contains("drafts")))

@@ -12,6 +12,7 @@ public sealed class WorkTeam
     public string Prep { get; set; } = "";
     public string Phone { get; set; } = "";
     public string Ask { get; set; } = "";
+    public string Recap { get; set; } = "";
     public List<string> Examples { get; set; } = new();
 }
 
@@ -56,7 +57,7 @@ public sealed class WorkProfiles
     {
         var team = Team(teamId);
         var text = Templates.TryGetValue(templateName, out var t) ? t : "";
-        text = text.Replace("{{teamScan}}", team.Scan).Replace("{{teamPrep}}", team.Prep).Replace("{{teamPhone}}", team.Phone).Replace("{{teamAsk}}", team.Ask);
+        text = text.Replace("{{teamScan}}", team.Scan).Replace("{{teamPrep}}", team.Prep).Replace("{{teamPhone}}", team.Phone).Replace("{{teamAsk}}", team.Ask).Replace("{{teamRecap}}", team.Recap);
         return Placeholder.Replace(text, m =>
         {
             var name = m.Groups[1].Value;

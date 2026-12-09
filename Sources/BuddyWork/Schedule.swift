@@ -47,6 +47,66 @@ public enum WorkSchedule {
     }
 }
 
+/// Spec: "Friday recap". Pure rules, no I/O.
+public enum RecapSchedule {
+    public static let weekday = 5          // ISO Friday
+    public static let hour = 16            // local, inclusive
+    public static let retryMinutes = 60    // after an attempt that produced no recap
+    public static let visibleHours = 72
+    public static let maxLines = 12
+    public static let maxOpenItems = 20
+
+    static func calendar(_ tz: TimeZone) -> Calendar {
+        var c = Calendar(identifier: .iso8601)
+        c.timeZone = tz; c.firstWeekday = 2; c.minimumDaysInFirstWeek = 4
+        return c
+    }
+
+    /// ISO week of the local date, e.g. `2026-W50`.
+    public static func weekKey(_ date: Date, timeZone: TimeZone = .current) -> String {
+        let c = calendar(timeZone).dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+        return String(format: "%04d-W%02d", c.yearForWeekOfYear ?? 0, c.weekOfYear ?? 0)
+    }
+
+    /// Monday 00:00 of the local ISO week.
+    public static func weekStart(_ date: Date, timeZone: TimeZone = .current) -> Date {
+        calendar(timeZone).dateInterval(of: .weekOfYear, for: date)?.start ?? date
+    }
+
+    public static func isDue(enabled: Bool, now: Date, lastSuccess: Date?, recapWeek: String, lastAttempt: Date?,
+                             timeZone: TimeZone = .current) -> Bool {
+        guard enabled else { return false }
+        let cal = calendar(timeZone)
+        let c = cal.dateComponents([.weekday, .hour], from: now)
+        let iso = ((c.weekday ?? 1) + 5) % 7 + 1
+        guard iso == weekday, (c.hour ?? 0) >= hour else { return false }
+        let key = weekKey(now, timeZone: timeZone)
+        guard recapWeek != key else { return false }
+        guard let ok = lastSuccess, weekKey(ok, timeZone: timeZone) == key else { return false }
+        if let a = lastAttempt, now.timeIntervalSince(a) / 60 < Double(retryMinutes) { return false }
+        return true
+    }
+
+    /// The recap shows for 72 hours after it was made (Friday evening through Monday evening).
+    public static func isVisible(recap: String, recapAt: Date?, now: Date) -> Bool {
+        guard !recap.isEmpty, let at = recapAt else { return false }
+        let age = now.timeIntervalSince(at)
+        return age >= 0 && age <= Double(visibleHours) * 3600
+    }
+
+    /// Trim, drop blank lines, keep the first 12.
+    public static func clean(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .prefix(maxLines).joined(separator: "\n")
+    }
+
+    /// `openItems` prompt variable: `- title (from)` per stored item, first 20, or `(none)`.
+    public static func openItemsText(_ items: [WorkItem]) -> String {
+        let lines = items.prefix(maxOpenItems).map { it in "- " + it.title + (it.from.isEmpty ? "" : " (\(it.from))") }
+        return lines.isEmpty ? "(none)" : lines.joined(separator: "\n")
+    }
+}
+
 public enum MeetingPlanner {
     public struct Decision: Equatable, Sendable { public var nudge: Bool; public var prep: Bool }
 
@@ -117,7 +177,7 @@ public enum McpList {
 public enum ConnectorMapper {
     static let matches: [(WorkSource, [String])] = [
         (.slack, ["slack"]), (.email, ["gmail", "outlook", "microsoft 365"]), (.calendar, ["calendar", "microsoft 365"]),
-        (.confluence, ["atlassian", "confluence"]), (.salesforce, ["salesforce"]), (.pipelineBuddy, ["pipeline buddy"]),
+        (.confluence, ["atlassian", "confluence"]), (.salesforce, ["salesforce"]), (.pipelineBuddy, ["pipeline buddy"]), (.opsPortal, ["ops portal"]),
     ]
 
     static func normalize(_ s: String) -> String { s.lowercased().replacingOccurrences(of: "_", with: " ") }

@@ -14,10 +14,25 @@ public struct BuddyMenuView: View {
         self.dismiss = dismiss
     }
 
-    public static let width: CGFloat = 272
+    /// Two columns of 272 so the menu is wide and short and fits any screen.
+    public static let columnWidth: CGFloat = 272
+    public static let width: CGFloat = 272 * 2 + 14
 
     public var body: some View {
         let theme = Theme(isDark: colorScheme == .dark, highContrast: contrast == .increased)
+        HStack(alignment: .top, spacing: 14) {
+            leftColumn(theme)
+            rightColumn(theme)
+        }
+        .padding(8)
+        .frame(width: Self.width)
+        .glassSurface(cornerRadius: 18)
+        .padding(16)
+        .environment(\.buddyTheme, theme)
+        .animation(Motion.selection, value: settings.skin)
+    }
+
+    @ViewBuilder private func leftColumn(_ theme: Theme) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if settings.progressOn, let p = settings.progress { ProgressCard(summary: p) }
             skins
@@ -31,7 +46,12 @@ public struct BuddyMenuView: View {
                 DurationChips(minutes: Binding(get: { settings.keepAwakeMinutes }, set: { settings.keepAwakeMinutes = $0 }))
             }
             SwitchRow(title: "Launch at login", isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
-            Divider().overlay(theme.hairline).padding(.vertical, 6)
+        }
+        .frame(width: Self.columnWidth)
+    }
+
+    @ViewBuilder private func rightColumn(_ theme: Theme) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             workSection
             Divider().overlay(theme.hairline).padding(.vertical, 6)
             ActionRow(title: "Bring Dumpcito here") { fire(.summon) }
@@ -54,12 +74,7 @@ public struct BuddyMenuView: View {
             ActionRow(title: "Hide Dumpcito") { fire(.hide) }
             ActionRow(title: "Quit Dumpcito") { fire(.quit) }
         }
-        .padding(8)
-        .frame(width: Self.width)
-        .glassSurface(cornerRadius: 18)
-        .padding(16)
-        .environment(\.buddyTheme, theme)
-        .animation(Motion.selection, value: settings.skin)
+        .frame(width: Self.columnWidth)
     }
 
     private var theme: Theme { Theme(isDark: colorScheme == .dark, highContrast: contrast == .increased) }
@@ -100,7 +115,7 @@ public struct BuddyMenuView: View {
     }
 
     private var skins: some View {
-        HStack(spacing: 2) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
             ForEach(BuddySkin.allCases) { skin in
                 SkinTile(skin: skin, selected: settings.skin == skin) { settings.skin = skin }
             }

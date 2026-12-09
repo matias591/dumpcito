@@ -21,5 +21,541 @@
     { "name": "external single attendee gets prep", "minutesToStart": 10, "attendees": 1, "external": true, "expectPrep": true, "expectNudge": false },
     { "name": "nudge at 5 min", "minutesToStart": 5, "attendees": 0, "external": false, "expectPrep": false, "expectNudge": true },
     { "name": "started meetings get nothing", "minutesToStart": 0, "attendees": 4, "external": true, "expectPrep": false, "expectNudge": false }
-  ]
+  ],
+  "recap": {
+    "_doc": "Friday recap (spec/WORK-SPEC.md). `now`, `lastSuccess`, `lastAttempt` and `recapAt` are UTC instants; `offsetMinutes` is the local UTC offset on that date, so the cases cover time zones and DST without needing a tz database. `recapWeek` is the stored ISO week key of the last recap ('' = none).",
+    "weekday": 5,
+    "hour": 16,
+    "retryMinutes": 60,
+    "visibleHours": 72,
+    "maxLines": 12,
+    "maxOpenItems": 20,
+    "due": [
+      {
+        "name": "friday 16:00 local is due",
+        "enabled": true,
+        "now": "2026-12-11T14:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "friday 15:59 local is not due",
+        "enabled": true,
+        "now": "2026-12-11T13:59:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "friday late evening is still due",
+        "enabled": true,
+        "now": "2026-12-11T21:30:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "thursday 17:00 is not due",
+        "enabled": true,
+        "now": "2026-12-10T15:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-10T14:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "saturday is not due (a missed Friday is skipped)",
+        "enabled": true,
+        "now": "2026-12-12T10:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "already ran this week",
+        "enabled": true,
+        "now": "2026-12-11T14:30:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "2026-W50",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "ran last week only",
+        "enabled": true,
+        "now": "2026-12-11T14:30:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "2026-W49",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "work mode off",
+        "enabled": false,
+        "now": "2026-12-11T14:30:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "no check ran this week (last success was last Friday)",
+        "enabled": true,
+        "now": "2026-12-11T14:30:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-04T14:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "no check ever ran",
+        "enabled": true,
+        "now": "2026-12-11T14:30:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": null,
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "failed attempt 30 min ago waits",
+        "enabled": true,
+        "now": "2026-12-11T14:30:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": "2026-12-11T14:00:00Z",
+        "expected": false
+      },
+      {
+        "name": "failed attempt 60 min ago retries",
+        "enabled": true,
+        "now": "2026-12-11T15:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": "2026-12-11T14:00:00Z",
+        "expected": true
+      },
+      {
+        "name": "timezone: 14:00Z is 09:00 in New York",
+        "enabled": true,
+        "now": "2026-12-11T14:00:00Z",
+        "offsetMinutes": -300,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "timezone: 21:00Z is 16:00 in New York",
+        "enabled": true,
+        "now": "2026-12-11T21:00:00Z",
+        "offsetMinutes": -300,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "timezone: Friday 23:00Z is already Saturday in Israel",
+        "enabled": true,
+        "now": "2026-12-11T23:00:00Z",
+        "offsetMinutes": 180,
+        "lastSuccess": "2026-12-11T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "timezone: Thursday 22:30Z is Friday 01:30 in Israel",
+        "enabled": true,
+        "now": "2026-12-10T22:30:00Z",
+        "offsetMinutes": 180,
+        "lastSuccess": "2026-12-10T10:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "dst: Israel summer time (+03:00) 13:00Z is 16:00",
+        "enabled": true,
+        "now": "2026-10-16T13:00:00Z",
+        "offsetMinutes": 180,
+        "lastSuccess": "2026-10-16T09:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "dst: Israel summer time (+03:00) 12:59Z is 15:59",
+        "enabled": true,
+        "now": "2026-10-16T12:59:00Z",
+        "offsetMinutes": 180,
+        "lastSuccess": "2026-10-16T09:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "dst: Israel winter time (+02:00) 14:00Z is 16:00",
+        "enabled": true,
+        "now": "2026-10-30T14:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-10-30T09:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "dst: Israel winter time (+02:00) 13:59Z is 15:59",
+        "enabled": true,
+        "now": "2026-10-30T13:59:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-10-30T09:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "dst: New York summer time (-04:00) 20:00Z is 16:00",
+        "enabled": true,
+        "now": "2026-10-30T20:00:00Z",
+        "offsetMinutes": -240,
+        "lastSuccess": "2026-10-30T15:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "dst: New York winter time (-05:00) 20:00Z is 15:00",
+        "enabled": true,
+        "now": "2026-11-06T20:00:00Z",
+        "offsetMinutes": -300,
+        "lastSuccess": "2026-11-06T15:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "dst: New York winter time (-05:00) 21:00Z is 16:00",
+        "enabled": true,
+        "now": "2026-11-06T21:00:00Z",
+        "offsetMinutes": -300,
+        "lastSuccess": "2026-11-06T15:00:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "last success is counted in the local week (Mon 00:30 local)",
+        "enabled": true,
+        "now": "2026-12-11T14:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-06T22:30:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "last success is last week in a later zone (Sun 17:30 local)",
+        "enabled": true,
+        "now": "2026-12-11T21:00:00Z",
+        "offsetMinutes": -300,
+        "lastSuccess": "2026-12-06T22:30:00Z",
+        "recapWeek": "",
+        "lastAttempt": null,
+        "expected": false
+      },
+      {
+        "name": "iso year edge: 2027-01-01 belongs to 2026-W53, not yet done",
+        "enabled": true,
+        "now": "2027-01-01T14:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-30T10:00:00Z",
+        "recapWeek": "2026-W52",
+        "lastAttempt": null,
+        "expected": true
+      },
+      {
+        "name": "iso year edge: 2026-W53 already done",
+        "enabled": true,
+        "now": "2027-01-01T14:00:00Z",
+        "offsetMinutes": 120,
+        "lastSuccess": "2026-12-30T10:00:00Z",
+        "recapWeek": "2026-W53",
+        "lastAttempt": null,
+        "expected": false
+      }
+    ],
+    "weekKey": [
+      {
+        "now": "2026-12-11T14:00:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-W50"
+      },
+      {
+        "now": "2026-12-07T00:00:00Z",
+        "offsetMinutes": 0,
+        "expected": "2026-W50"
+      },
+      {
+        "now": "2026-12-06T22:30:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-W50"
+      },
+      {
+        "now": "2026-12-06T22:30:00Z",
+        "offsetMinutes": -300,
+        "expected": "2026-W49"
+      },
+      {
+        "now": "2027-01-01T14:00:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-W53"
+      },
+      {
+        "now": "2026-12-31T22:30:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-W53"
+      },
+      {
+        "now": "2027-01-04T00:00:00Z",
+        "offsetMinutes": 0,
+        "expected": "2027-W01"
+      },
+      {
+        "now": "2024-12-30T12:00:00Z",
+        "offsetMinutes": 0,
+        "expected": "2025-W01"
+      },
+      {
+        "now": "2026-12-06T21:30:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-W49"
+      }
+    ],
+    "weekStart": [
+      {
+        "now": "2026-12-11T14:00:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-12-07T00:00:00+02:00"
+      },
+      {
+        "now": "2026-12-07T00:00:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-12-07T00:00:00+02:00"
+      },
+      {
+        "now": "2026-12-06T22:30:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-12-07T00:00:00+02:00"
+      },
+      {
+        "now": "2026-12-11T21:00:00Z",
+        "offsetMinutes": -300,
+        "expected": "2026-12-07T00:00:00-05:00"
+      },
+      {
+        "now": "2027-01-01T14:00:00Z",
+        "offsetMinutes": 120,
+        "expected": "2026-12-28T00:00:00+02:00"
+      }
+    ],
+    "visible": [
+      {
+        "name": "just made",
+        "recap": "x",
+        "recapAt": "2026-12-11T14:00:00Z",
+        "now": "2026-12-11T14:00:00Z",
+        "expected": true
+      },
+      {
+        "name": "72 hours later still shows",
+        "recap": "x",
+        "recapAt": "2026-12-11T14:00:00Z",
+        "now": "2026-12-14T14:00:00Z",
+        "expected": true
+      },
+      {
+        "name": "72 hours and 1 second later is gone",
+        "recap": "x",
+        "recapAt": "2026-12-11T14:00:00Z",
+        "now": "2026-12-14T14:00:01Z",
+        "expected": false
+      },
+      {
+        "name": "empty text",
+        "recap": "",
+        "recapAt": "2026-12-11T14:00:00Z",
+        "now": "2026-12-11T15:00:00Z",
+        "expected": false
+      },
+      {
+        "name": "never made",
+        "recap": "x",
+        "recapAt": null,
+        "now": "2026-12-11T15:00:00Z",
+        "expected": false
+      }
+    ],
+    "clean": [
+      {
+        "name": "trims and drops blank lines",
+        "input": "  Meetings: 4  \n\n\n- Closed 3 cases\r\n   \nOpen: 2",
+        "expected": "Meetings: 4\n- Closed 3 cases\nOpen: 2"
+      },
+      {
+        "name": "keeps the first 12 lines",
+        "input": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15",
+        "expected": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12"
+      },
+      {
+        "name": "empty",
+        "input": " \n \n",
+        "expected": ""
+      }
+    ],
+    "openItems": [
+      {
+        "name": "none",
+        "items": [],
+        "expected": "(none)"
+      },
+      {
+        "name": "title and from",
+        "items": [
+          {
+            "title": "Dana asks for the RMA ETA",
+            "from": "Dana Levi"
+          },
+          {
+            "title": "Renewal quote",
+            "from": ""
+          }
+        ],
+        "expected": "- Dana asks for the RMA ETA (Dana Levi)\n- Renewal quote"
+      },
+      {
+        "name": "first 20 only",
+        "items": [
+          {
+            "title": "T1",
+            "from": ""
+          },
+          {
+            "title": "T2",
+            "from": ""
+          },
+          {
+            "title": "T3",
+            "from": ""
+          },
+          {
+            "title": "T4",
+            "from": ""
+          },
+          {
+            "title": "T5",
+            "from": ""
+          },
+          {
+            "title": "T6",
+            "from": ""
+          },
+          {
+            "title": "T7",
+            "from": ""
+          },
+          {
+            "title": "T8",
+            "from": ""
+          },
+          {
+            "title": "T9",
+            "from": ""
+          },
+          {
+            "title": "T10",
+            "from": ""
+          },
+          {
+            "title": "T11",
+            "from": ""
+          },
+          {
+            "title": "T12",
+            "from": ""
+          },
+          {
+            "title": "T13",
+            "from": ""
+          },
+          {
+            "title": "T14",
+            "from": ""
+          },
+          {
+            "title": "T15",
+            "from": ""
+          },
+          {
+            "title": "T16",
+            "from": ""
+          },
+          {
+            "title": "T17",
+            "from": ""
+          },
+          {
+            "title": "T18",
+            "from": ""
+          },
+          {
+            "title": "T19",
+            "from": ""
+          },
+          {
+            "title": "T20",
+            "from": ""
+          },
+          {
+            "title": "T21",
+            "from": ""
+          },
+          {
+            "title": "T22",
+            "from": ""
+          },
+          {
+            "title": "T23",
+            "from": ""
+          },
+          {
+            "title": "T24",
+            "from": ""
+          },
+          {
+            "title": "T25",
+            "from": ""
+          }
+        ],
+        "expected": "- T1\n- T2\n- T3\n- T4\n- T5\n- T6\n- T7\n- T8\n- T9\n- T10\n- T11\n- T12\n- T13\n- T14\n- T15\n- T16\n- T17\n- T18\n- T19\n- T20"
+      }
+    ]
+  }
 }

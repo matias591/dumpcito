@@ -108,3 +108,37 @@ public class BuddySkinTests
         File.WriteAllText(Path.Combine(dir, "sheet.svg"), sb.ToString());
     }
 }
+
+public class DefaultSkinTests
+{
+    [Fact]
+    public void FreshInstallStartsWithOrcu()
+    {
+        Assert.Equal(BuddySkin.Orcu, BuddySkins.Default);
+        Assert.Equal(BuddySkin.Orcu, new BuddyPrefs().SkinValue);
+        var dir = Path.Combine(Path.GetTempPath(), "dp-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // Both the Windows and the Linux app start from BuddyPrefs.Load(), so a missing file means Orcu on both.
+            Assert.Equal(BuddySkin.Orcu, BuddyPrefs.Load(Path.Combine(dir, "buddy.json")).SkinValue);
+            Assert.Equal("https://knowledge.bizzdev.app/", BuddySkins.OrcuIntroUrl);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public void SavedSkinIsKept()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "dp-" + Guid.NewGuid().ToString("N"));
+        var file = Path.Combine(dir, "buddy.json");
+        try
+        {
+            var p = new BuddyPrefs { SkinValue = BuddySkin.Jelly }; p.Save(file);
+            Assert.Equal(BuddySkin.Jelly, BuddyPrefs.Load(file).SkinValue);
+            File.WriteAllText(file, "{\"Skin\":\"Dog\",\"Visible\":false}");
+            var q = BuddyPrefs.Load(file);
+            Assert.Equal(BuddySkin.Dog, q.SkinValue); Assert.False(q.Visible);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+}

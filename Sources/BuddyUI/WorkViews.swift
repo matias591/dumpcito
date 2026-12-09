@@ -15,6 +15,9 @@ struct WorkToastContent: View {
         case .workBrief: simpleToast(label: "Morning brief", title: "Your brief is ready", action: "Open", status: .idle) {
             model.workBriefOpen = true; show()
         }
+        case let .workRecap(text): simpleToast(label: "Friday recap", title: text.split(separator: "\n").first.map(String.init) ?? "Your week", action: "Open", status: .idle) {
+            model.workRecapOpen = true; show()
+        }
         case let .workPrep(id, title): simpleToast(label: "Prep ready", title: title, action: "Open", status: .idle) {
             model.shownPrepID = id; show()
         }
@@ -210,28 +213,125 @@ struct ForYouSection: View {
 
     var body: some View {
         let items = model.workItems
-        VStack(spacing: 0) {
-            SectionLabel(text: "For you", trailing: model.workScanning ? "Checking\u{2026}" : (items.isEmpty ? nil : "\(items.count)"))
-            if items.isEmpty {
-                Text(model.workError ?? "Nothing needs you right now")
-                    .font(BuddyFont.meta).foregroundStyle(theme.ink3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10).frame(height: WorkItemRow.height)
-            } else {
-                ScrollView(.vertical) {
-                    VStack(spacing: 0) {
-                        ForEach(items) { item in HoverItem(item: item, open: model.onOpenURL) }
-                    }
+        ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                TodayCard(model: model) { topIDs in
+                    guard let target = items.first(where: { !topIDs.contains($0.id) }) else { return }
+                    withAnimation(Motion.surface) { proxy.scrollTo(target.id, anchor: .top) }
                 }
-                .scrollIndicators(.never)
-                .scrollDisabled(items.count <= Self.maxRows)
-                .frame(height: CGFloat(min(items.count, Self.maxRows)) * WorkItemRow.height)
+                Hairline().padding(.vertical, 4)
+                SectionLabel(text: "For you", trailing: model.workScanning ? "Checking\u{2026}" : (items.isEmpty ? nil : "\(items.count)"))
+                if items.isEmpty {
+                    Text(model.workError ?? "Nothing needs you right now")
+                        .font(BuddyFont.meta).foregroundStyle(theme.ink3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10).frame(height: WorkItemRow.height)
+                } else {
+                    ScrollView(.vertical) {
+                        VStack(spacing: 0) {
+                            ForEach(items) { item in HoverItem(item: item, open: model.onOpenURL) }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                    .scrollDisabled(items.count <= Self.maxRows)
+                    .frame(height: CGFloat(min(items.count, Self.maxRows)) * WorkItemRow.height)
+                }
             }
         }
     }
 }
 
-private struct HoverItem: View {
+/// One glanceable summary: header, next meeting with Join / Prep, the top open items, the brief's first line.
+/// All numbers and ordering come from `TodayLogic` (spec/work/today-cases.json).
+struct TodayCard: View {
+    let model: BuddyModel
+    /// Off while the panel's own next-meeting block is still drawn above the card.
+    var showsMeeting = true
+    /// "N more": jump to the list below, given the ids already shown here.
+    let onMore: (Set<String>) -> Void
+    @Environment(\.buddyTheme) private var theme
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let sum = TodayLogic.summarize(meetings: model.workMeetings, items: model.workItems,
+                                           prepIDs: Set(model.workPreps.keys), brief: model.workBrief, now: context.date)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(sum.header).font(BuddyFont.title).foregroundStyle(theme.ink).lineLimit(1)
+                    .padding(.horizontal, 10).padding(.top, 4)
+                if showsMeeting, let next = sum.next { meeting(next) }
+                if sum.empty {
+                    HStack(spacing: 10) {
+                        StatusDot(status: .idle).frame(width: 12)
+                        Text(TodayLogic.emptyText).font(BuddyFont.meta).foregroundStyle(theme.ink3)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10).frame(height: WorkItemRow.height)
+                    .accessibilityElement(children: .combine)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(sum.top) { item in
+                            HStack(spacing: 6) {
+                                HoverItem(item: item, open: model.onOpenURL)
+                                if let url = item.openURL {
+                                    PillButton(title: "Open") { model.onOpenURL(url) }
+                                        .accessibilityLabel("Open \(item.title)")
+                                }
+                            }
+                        }
+                        if sum.more > 0 {
+                            Button { onMore(Set(sum.top.map(\.id))) } label: {
+                                Text("\(sum.more) more").font(BuddyFont.meta).foregroundStyle(theme.ink2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Scrolls to the full list")
+                        }
+                    }
+                }
+                if !sum.briefLine.isEmpty {
+                    Button { withAnimation(Motion.surface) { model.workBriefOpen = true } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "sun.max").font(.system(size: 10, weight: .medium)).foregroundStyle(theme.ink3).frame(width: 12)
+                            Text(sum.briefLine).font(BuddyFont.meta).foregroundStyle(theme.ink3).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 10).frame(height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Morning brief: \(sum.briefLine)")
+                }
+            }
+        }
+    }
+
+    private func meeting(_ next: TodayNext) -> some View {
+        let m = next.meeting
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(m.title).font(BuddyFont.title).foregroundStyle(theme.ink).lineLimit(1)
+                Text("\(next.until) \u{00B7} \(Fmt.timeRange(m))").font(BuddyFont.meta).foregroundStyle(theme.ink2).lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            if next.hasPrep {
+                PillButton(title: "Prep") { model.shownPrepID = model.shownPrepID == m.id ? nil : m.id }
+                    .accessibilityLabel("Prep for \(m.title)")
+            } else if model.workPrepRunning.contains(m.id) {
+                Text("Preparing\u{2026}").font(BuddyFont.meta).foregroundStyle(theme.ink3)
+            } else {
+                PillButton(title: "Prep") { model.onPrep(m) }.accessibilityLabel("Prepare for \(m.title)")
+            }
+            if next.canJoin {
+                PillButton(title: "Join", prominent: true) { model.onJoinMeeting(m) }.accessibilityLabel("Join \(m.title)")
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.fillHover))
+    }
+}
+
+struct HoverItem: View {
     let item: WorkItem
     let open: (URL) -> Void
     @State private var hovering = false
@@ -253,29 +353,33 @@ private struct HoverItem: View {
 
 struct BriefRow: View {
     let model: BuddyModel
+    /// The Friday recap instead of the morning brief.
+    var recap = false
     @Environment(\.buddyTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isOpen: Bool { recap ? model.workRecapOpen : model.workBriefOpen }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(reduceMotion ? Motion.reduced : Motion.surface) { model.workBriefOpen.toggle() }
+                withAnimation(reduceMotion ? Motion.reduced : Motion.surface) { if recap { model.workRecapOpen.toggle() } else { model.workBriefOpen.toggle() } }
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "sun.max").font(.system(size: 11, weight: .medium)).foregroundStyle(theme.ink2).frame(width: 12)
-                    Text("Morning brief").font(BuddyFont.rowTitle).foregroundStyle(theme.ink)
+                    Image(systemName: recap ? "calendar" : "sun.max").font(.system(size: 11, weight: .medium)).foregroundStyle(theme.ink2).frame(width: 12)
+                    Text(recap ? "Friday recap" : "Morning brief").font(BuddyFont.rowTitle).foregroundStyle(theme.ink)
                     Spacer()
                     Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.ink3)
-                        .rotationEffect(.degrees(model.workBriefOpen ? 180 : 0))
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
                 }
                 .padding(.horizontal, 10).frame(height: 32)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(model.workBriefOpen ? "Expanded" : "Collapsed")
-            if model.workBriefOpen {
+            .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+            if isOpen {
                 ScrollView(.vertical) {
-                    Text(model.workBrief)
+                    Text(recap ? model.workRecap : model.workBrief)
                         .font(BuddyFont.body).foregroundStyle(theme.ink2).lineSpacing(2)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -188,24 +188,28 @@ public sealed class TrayController : IDisposable
         };
         menu.Items.Add(on);
 
+        // The rest of the work options live in one submenu so the tray menu stays short.
+        var more = new Forms.ToolStripMenuItem("Work options");
+        menu.Items.Add(more);
+
         var team = new Forms.ToolStripMenuItem("Team");
-        foreach (var (id, name) in new[] { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("general", "Other") })
+        foreach (var (id, name) in new[] { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("ops", "Ops"), ("general", "Other") })
         {
             var item = new Forms.ToolStripMenuItem(name) { Checked = w.Engine.Settings.Team == id };
             item.Click += (_, _) => w.SetTeam(id);
             team.DropDownItems.Add(item);
         }
-        menu.Items.Add(team);
+        more.DropDownItems.Add(team);
 
-        menu.Items.Add("Check now", null, (_, _) => w.CheckNow());
+        more.DropDownItems.Add("Check now", null, (_, _) => w.CheckNow());
 
         var conns = new Forms.ToolStripMenuItem("Connections");
         foreach (var s in Enum.GetValues<WorkSource>())
             conns.DropDownItems.Add($"{ConnectorStatus.Label(s)}: {ConnectorStatus.Describe(w.Engine.StatusOf(s))}", null, (_, _) => Ui.OpenUrl(ConnectorStatus.ConnectorsUrl));
-        menu.Items.Add(conns);
+        more.DropDownItems.Add(conns);
 
-        menu.Items.Add("Set up…", null, (_, _) => ShowSetup());
-        menu.Items.Add("Clear work data", null, (_, _) =>
+        more.DropDownItems.Add("Set up…", null, (_, _) => ShowSetup());
+        more.DropDownItems.Add("Clear work data", null, (_, _) =>
         {
             var r = System.Windows.MessageBox.Show("Delete the saved work items, meetings, briefs and the run log?", "Dumpcito", System.Windows.MessageBoxButton.OKCancel);
             if (r == System.Windows.MessageBoxResult.OK) w.ClearData();

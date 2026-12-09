@@ -50,7 +50,7 @@ public final class BuddySettings {
     public var onChange: () -> Void = {}
     public var onAction: (BuddyMenuAction) -> Void = { _ in }
 
-    public init(skin: BuddySkin = .jelly, soundsOn: Bool = true, followOn: Bool = true,
+    public init(skin: BuddySkin = BuddySkin.defaultSkin, soundsOn: Bool = true, followOn: Bool = true,
                 paused: Bool = false, launchAtLogin: Bool = false, progressOn: Bool = false) {
         self.skin = skin; self.soundsOn = soundsOn; self.followOn = followOn
         self.paused = paused; self.launchAtLogin = launchAtLogin; self.progressOn = progressOn

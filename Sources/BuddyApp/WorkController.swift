@@ -19,6 +19,7 @@ final class WorkController {
     private var askToken = 0
     private var wakeObserver: NSObjectProtocol?
     private var applying = false
+    private var recapRunning = false
 
     /// Show a mood now, or after the user is done with what they are doing. (mood, sound, seconds)
     var alert: (BuddyMood, BuddySound, TimeInterval) -> Void = { _, _, _ in }
@@ -113,22 +114,42 @@ final class WorkController {
         model.workItems = st.items
         model.workPreps = st.preps
         model.workBrief = st.briefDay == WorkSchedule.dayKey(Date()) ? st.brief : ""
+        refreshRecap(st)
         model.connectors = ConnectorMapper.states(records: st.connectors, now: Date())
         settings.workConnectors = model.connectors
         refreshNextMeeting(st)
+    }
+
+    /// The Friday recap stays visible for 72 hours after it was made.
+    private func refreshRecap(_ st: WorkState? = nil) {
+        let s = st ?? store.loadState()
+        let text = RecapSchedule.isVisible(recap: s.recap, recapAt: s.recapAt, now: Date()) ? s.recap : ""
+        if model.workRecap != text { model.workRecap = text }
+        if text.isEmpty { model.workRecapOpen = false }
+    }
+
+    private func runRecapIfDue() async {
+        guard model.workOn, !recapRunning, let engine, isSignedIn, engine.recapDue() else { return }
+        recapRunning = true
+        defer { recapRunning = false }
+        let r = await engine.recap()
+        refreshRecap()
+        if r.ok { alert(.workRecap(r.text), .finished, 30) }
     }
 
     private func refreshNextMeeting(_ st: WorkState? = nil) {
         guard model.workOn else { return }
         let state = st ?? store.loadState()
         let now = Date()
-        model.nextMeeting = state.meetings.filter { $0.end > now }.sorted { $0.start < $1.start }.first?.meetingEvent
+        let upcoming = state.meetings.filter { $0.end > now }.sorted { $0.start < $1.start }
+        model.nextMeeting = upcoming.first?.meetingEvent
+        model.workMeetings = upcoming.map(\.meetingEvent)
     }
 
     func clearData() {
         store.clearData()
-        model.workItems = []; model.workBrief = ""; model.workPreps = [:]; model.shownPrepID = nil
-        model.ask = .idle; model.workError = nil; model.nextMeeting = nil
+        model.workItems = []; model.workBrief = ""; model.workRecap = ""; model.workRecapOpen = false; model.workPreps = [:]; model.shownPrepID = nil
+        model.ask = .idle; model.workError = nil; model.nextMeeting = nil; model.workMeetings = []
         model.connectors = [:]; settings.workConnectors = [:]
         transient(.sent("Work data cleared"), 3)
     }
@@ -218,10 +239,12 @@ final class WorkController {
             return
         }
         refreshNextMeeting()
+        refreshRecap()
         let t = engine.meetingTick()
         for m in t.nudge { alert(.meetingSoon(m.meetingEvent), .meeting, 120) }
         for m in t.prep { Task { await self.runPrep(m, announce: true) } }
         if doScan { await runScan(manual: false) }
+        await runRecapIfDue()
     }
 
     // MARK: Scan

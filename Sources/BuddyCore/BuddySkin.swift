@@ -6,6 +6,15 @@ public enum BuddySkin: String, CaseIterable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// The look a fresh install starts with (nothing saved yet). Existing users keep what they saved.
+    public static let defaultSkin: BuddySkin = .orcu
+
+    /// The saved skin name, or the default when nothing valid is saved.
+    public static func resolve(saved: String?) -> BuddySkin { saved.flatMap(BuddySkin.init(rawValue:)) ?? defaultSkin }
+
+    /// Where Orcu's intro lives.
+    public static let orcuIntroURL = "https://knowledge.bizzdev.app/"
+
     public var displayName: String {
         switch self {
         case .jelly: "Jelly"

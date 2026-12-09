@@ -56,6 +56,20 @@
           "needs-auth"
         ]
       ]
+    },
+    {
+      "name": "ops portal custom connector",
+      "input": "claude.ai Ops Portal: https://ops-portal.example/mcp - ✔ Connected\nclaude.ai Pipeline Buddy: https://pipeline-buddy.example/mcp - ! Needs authentication\n",
+      "expected": [
+        [
+          "claude.ai Ops Portal",
+          "connected"
+        ],
+        [
+          "claude.ai Pipeline Buddy",
+          "needs-auth"
+        ]
+      ]
     }
   ]
 }

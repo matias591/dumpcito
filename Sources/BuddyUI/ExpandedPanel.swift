@@ -30,9 +30,12 @@ struct ExpandedPanel: View {
                             .padding(6)
                         Hairline()
                     }
-                    meeting
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
+                    // With Work mode on, the Today card shows the next meeting.
+                    if !model.workOn {
+                        meeting
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                    }
                     if model.workOn, let id = model.shownPrepID, let prep = model.workPreps[id] {
                         PrepCard(model: model, prep: prep)
                     }
@@ -42,6 +45,10 @@ struct ExpandedPanel: View {
                         if !model.workBrief.isEmpty {
                             Hairline()
                             BriefRow(model: model).padding(.vertical, 2).padding(.horizontal, 6)
+                        }
+                        if !model.workRecap.isEmpty {
+                            Hairline()
+                            BriefRow(model: model, recap: true).padding(.vertical, 2).padding(.horizontal, 6)
                         }
                         if !(model.liveSessions.isEmpty && model.recentSessions.isEmpty) {
                             Hairline()

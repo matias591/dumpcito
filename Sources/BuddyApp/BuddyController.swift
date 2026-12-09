@@ -71,7 +71,7 @@ final class BuddyController {
     // MARK: Settings
 
     private func loadSettings() {
-        let skin = UserDefaults.standard.string(forKey: Self.skinKey).flatMap(BuddySkin.init(rawValue:)) ?? .jelly
+        let skin = BuddySkin.resolve(saved: UserDefaults.standard.string(forKey: Self.skinKey))
         settings.skin = skin
         model.skin = skin
         settings.soundsOn = sounds.isEnabled

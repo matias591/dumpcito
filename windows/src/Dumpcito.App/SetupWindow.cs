@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Dumpcito.Core.Buddy;
 using Dumpcito.Core.Work;
 
 namespace Dumpcito.App;
@@ -22,7 +23,7 @@ public sealed class SetupWindow : Window
     string team;
     string message = "";
 
-    static readonly (string Id, string Name)[] Teams = { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("general", "Other") };
+    static readonly (string Id, string Name)[] Teams = { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("ops", "Ops"), ("general", "Other") };
 
     public SetupWindow(WorkHost host, Action openCodingSetup)
     {
@@ -90,6 +91,8 @@ public sealed class SetupWindow : Window
             }
             p.Children.Add(row);
         }
+        var orcu = Ui.Text("Meet Orcu, the orca who is Dumpcito's mascot.", 12, false, Ui.Dim); orcu.Margin = new Thickness(0, 10, 0, 4); p.Children.Add(orcu);
+        var intro = Ui.Button("Watch Orcu's intro", () => Ui.OpenUrl(BuddySkins.OrcuIntroUrl)); intro.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(intro);
         p.Children.Add(Footer(null, "Next", () =>
         {
             if (!work) { Close(); openCodingSetup(); return; }

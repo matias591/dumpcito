@@ -175,17 +175,20 @@ public partial class App : Application
             }),
         });
 
-        var team = new NativeMenu();
-        foreach (var (id, name) in new[] { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("general", "Other") })
-            team.Add(new NativeMenuItem(name) { ToggleType = NativeMenuItemToggleType.Radio, IsChecked = w.Engine.Settings.Team == id, Command = new Cmd(() => { w.SetTeam(id); RebuildMenu(); }) });
-        menu.Add(new NativeMenuItem("Team") { Menu = team });
+        var more = new NativeMenu();
+        menu.Add(new NativeMenuItem("Work options") { Menu = more });
 
-        menu.Add(Item("Check now", w.CheckNow));
+        var team = new NativeMenu();
+        foreach (var (id, name) in new[] { ("support", "Support"), ("sales", "Sales"), ("cs", "Customer Success"), ("ops", "Ops"), ("general", "Other") })
+            team.Add(new NativeMenuItem(name) { ToggleType = NativeMenuItemToggleType.Radio, IsChecked = w.Engine.Settings.Team == id, Command = new Cmd(() => { w.SetTeam(id); RebuildMenu(); }) });
+        more.Add(new NativeMenuItem("Team") { Menu = team });
+
+        more.Add(Item("Check now", w.CheckNow));
 
         var conns = new NativeMenu();
         foreach (var s in Enum.GetValues<WorkSource>())
             conns.Add(Item($"{ConnectorStatus.Label(s)}: {ConnectorStatus.Describe(w.Engine.StatusOf(s))}", () => Ui.OpenUrl(ConnectorStatus.ConnectorsUrl)));
-        menu.Add(new NativeMenuItem("Connections") { Menu = conns });
+        more.Add(new NativeMenuItem("Connections") { Menu = conns });
 
         if (buddy != null)
         {
@@ -203,7 +206,7 @@ public partial class App : Application
         menu.Add(Item("Set up…", ShowSetup));
         if (updater.ReadyVersion is { } ready) menu.Add(Item($"Update to {ready}…", () => _ = InstallUpdate()));
         else menu.Add(Item(updateNote.Length > 0 ? "Check for updates: " + updateNote : "Check for updates", () => _ = RunUpdateCheck(manual: true)));
-        menu.Add(Item("Clear work data", () => new ConfirmWindow("Delete the saved work items, meetings, briefs and the run log?", w.ClearData).Show()));
+        more.Add(Item("Clear work data", () => new ConfirmWindow("Delete the saved work items, meetings, briefs and the run log?", w.ClearData).Show()));
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(Item("Quit", Quit));
         tray.Menu = menu;

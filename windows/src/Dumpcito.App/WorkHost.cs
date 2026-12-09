@@ -90,8 +90,12 @@ public sealed class WorkHost : IDisposable
         panel.Activate();
     }
 
-    public void ShowPanel(string? prepId = null, bool brief = false)
+    /// Set by the Friday recap card's Open action before the panel is shown or expanded; the panel reads it to open the recap in its brief area.
+    public bool RecapRequested { get; private set; }
+
+    public void ShowPanel(string? prepId = null, bool brief = false, bool recap = false)
     {
+        RecapRequested = recap;
         if (panel != null) { panel.Expand(prepId, brief); panel.Activate(); return; }
         panel = new WorkPanel(this, prepId, brief);
         panel.Closed += (_, _) => { panel = null; panelClosedAt = DateTime.UtcNow; };
@@ -135,6 +139,8 @@ public sealed class WorkHost : IDisposable
                 return new AlertWindow(new CardSpec($"{a.Count} thing{(a.Count == 1 ? "" : "s")} for you", "Click to see them.", false, OnBody: () => ShowPanel()));
             case AlertKind.Brief:
                 return new AlertWindow(new CardSpec("Morning brief", FirstLine(a.Text), false, OnBody: () => ShowPanel(brief: true)));
+            case AlertKind.Recap:
+                return RecapCard(a.Text);
             case AlertKind.MeetingNudge:
             {
                 var m = a.Meeting!;
@@ -152,6 +158,10 @@ public sealed class WorkHost : IDisposable
             }
         }
     }
+
+    AlertWindow RecapCard(string? text) =>
+        new AlertWindow(new CardSpec("Friday recap", FirstLine(text), false, OnBody: () => ShowPanel(recap: true),
+            Buttons: new[] { new CardButton("Open", () => ShowPanel(recap: true)) }));
 
     static string FirstLine(string? t) => (t ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "";
 

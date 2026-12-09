@@ -21,15 +21,16 @@ public struct WorkPaths: Sendable {
 
 public struct WorkSettings: Codable, Equatable, Sendable {
     public struct Models: Codable, Equatable, Sendable {
-        public var scan = "haiku", prep = "sonnet", ask = "sonnet"
+        public var scan = "haiku", prep = "sonnet", ask = "sonnet", recap = "sonnet"
         public init() {}
         public init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             scan = try c.decodeIfPresent(String.self, forKey: .scan) ?? "haiku"
             prep = try c.decodeIfPresent(String.self, forKey: .prep) ?? "sonnet"
             ask = try c.decodeIfPresent(String.self, forKey: .ask) ?? "sonnet"
+            recap = try c.decodeIfPresent(String.self, forKey: .recap) ?? "sonnet"
         }
-        enum K: String, CodingKey { case scan, prep, ask }
+        enum K: String, CodingKey { case scan, prep, ask, recap }
     }
     public var enabled = false
     public var team = "general"
@@ -92,6 +93,10 @@ public struct WorkState: Codable, Sendable {
     public var nudged: Set<String> = []
     public var brief = ""
     public var briefDay = ""        // local yyyy-MM-dd of the last brief made
+    public var recap = ""           // the Friday recap text ("what I handled this week")
+    public var recapWeek = ""       // ISO week key (2026-W50) of the last recap made
+    public var recapAt: Date?       // when it was made; it shows for 72 h
+    public var recapAttempt: Date?  // last recap attempt, for the 60 min retry spacing
     public var unavailable: [String] = []
     public var connectors: [String: ConnectorRecord] = [:]
     public var lastAttempt: Date?
@@ -110,6 +115,10 @@ public struct WorkState: Codable, Sendable {
         nudged = try c.decodeIfPresent(Set<String>.self, forKey: .nudged) ?? []
         brief = try c.decodeIfPresent(String.self, forKey: .brief) ?? ""
         briefDay = try c.decodeIfPresent(String.self, forKey: .briefDay) ?? ""
+        recap = try c.decodeIfPresent(String.self, forKey: .recap) ?? ""
+        recapWeek = try c.decodeIfPresent(String.self, forKey: .recapWeek) ?? ""
+        recapAt = try c.decodeIfPresent(Date.self, forKey: .recapAt)
+        recapAttempt = try c.decodeIfPresent(Date.self, forKey: .recapAttempt)
         unavailable = try c.decodeIfPresent([String].self, forKey: .unavailable) ?? []
         connectors = try c.decodeIfPresent([String: ConnectorRecord].self, forKey: .connectors) ?? [:]
         lastAttempt = try c.decodeIfPresent(Date.self, forKey: .lastAttempt)
@@ -118,6 +127,7 @@ public struct WorkState: Codable, Sendable {
     }
     enum K: String, CodingKey {
         case seen, scansProcessed, items, meetings, preps, prepAttempted, nudged, brief, briefDay, unavailable, connectors
+        case recap, recapWeek, recapAt, recapAttempt
         case lastAttempt, lastSuccess, failures
     }
 }

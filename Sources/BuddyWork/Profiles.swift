@@ -7,6 +7,7 @@ public struct WorkTeamProfile: Sendable, Equatable {
     public let prep: String
     public let phone: String
     public let ask: String
+    public let recap: String
     public let examples: [String]
 }
 
@@ -37,7 +38,7 @@ public struct WorkProfiles: Sendable {
         let parsed = teams.compactMap { d -> WorkTeamProfile? in
             guard let id = d["id"] as? String, let name = d["name"] as? String else { return nil }
             return WorkTeamProfile(id: id, name: name, scan: d["scan"] as? String ?? "", prep: d["prep"] as? String ?? "",
-                                   phone: d["phone"] as? String ?? "", ask: d["ask"] as? String ?? "", examples: d["examples"] as? [String] ?? [])
+                                   phone: d["phone"] as? String ?? "", ask: d["ask"] as? String ?? "", recap: d["recap"] as? String ?? "", examples: d["examples"] as? [String] ?? [])
         }
         guard !parsed.isEmpty else { throw WorkProfilesError.invalid("no teams") }
         return WorkProfiles(templates: t, teams: parsed)
@@ -55,6 +56,7 @@ public struct WorkProfiles: Sendable {
             .replacingOccurrences(of: "{{teamPrep}}", with: team.prep)
             .replacingOccurrences(of: "{{teamPhone}}", with: team.phone)
             .replacingOccurrences(of: "{{teamAsk}}", with: team.ask)
+            .replacingOccurrences(of: "{{teamRecap}}", with: team.recap)
         var values = vars
         if values["teamName"] == nil { values["teamName"] = team.name }
         // One left-to-right pass; replacement values are never rescanned.

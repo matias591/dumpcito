@@ -1050,6 +1050,276 @@
    "tool": "mcp__claude_ai_Evil__find_my_opportunities",
    "mode": "draft",
    "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_orders",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_orders",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_seapod_builds",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_seapod_builds",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_rma_requests",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_rma_requests",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_sync_issues",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_sync_issues",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production_overview",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production_overview",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__get_order",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__get_order",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__get_seapod_build",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__get_seapod_build",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__whoami",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__whoami",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__update_order",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__update_order",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__create_seapod_build",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__create_seapod_build",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__delete_order",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__delete_order",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__approve_rma_request",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__approve_rma_request",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__send_notification",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__send_notification",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production_overview_now",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production_overview_now",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production_overview_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production_overview_update",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__run_production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__run_production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__production",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal_2__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal_2__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__ops_portal__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__ops_portal__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Portal__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Portal__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Evil__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Evil__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal_Evil__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal_Evil__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Salesforce__production_overview",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Salesforce__production_overview",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_kits",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Ops_Portal__list_kits",
+   "mode": "draft",
+   "expected": "allow"
   }
  ]
 }

@@ -35,7 +35,7 @@ fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Work mode: prompt templates and JSON schemas (a user override at <data>/work/profiles.json still wins).
 mkdir -p "$APP/Contents/Resources/work"
-cp spec/work/profiles.json spec/work/scan.schema.json spec/work/prep.schema.json "$APP/Contents/Resources/work/"
+cp spec/work/profiles.json spec/work/scan.schema.json spec/work/prep.schema.json spec/work/recap.schema.json "$APP/Contents/Resources/work/"
 
 codesign --force --options runtime --timestamp=none --sign "$IDENTITY" ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} \
   --identifier com.matias.dumpcito \

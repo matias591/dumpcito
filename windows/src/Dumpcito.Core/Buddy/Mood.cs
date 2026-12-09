@@ -8,6 +8,12 @@ public enum BuddySkin { Jelly, Pixel, Pocket, Dumpling, Orca, Dog, Seapod, Orcu,
 
 public static class BuddySkins
 {
+    /// The look a fresh install starts with (nothing saved yet). Existing users keep what they saved.
+    public const BuddySkin Default = BuddySkin.Orcu;
+
+    /// Where Orcu's intro lives.
+    public const string OrcuIntroUrl = "https://knowledge.bizzdev.app/";
+
     public static string DisplayName(BuddySkin s) => s.ToString();
 
     public static string Tagline(BuddySkin s) => s switch

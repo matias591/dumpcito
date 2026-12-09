@@ -15,7 +15,8 @@ public sealed class WorkPanel : Window
     readonly WorkHost host;
     readonly StackPanel body = new();
     readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromSeconds(30) };
-    string? prepOpen; bool briefOpen;
+    string? prepOpen; bool briefOpen, recapOpen;
+    TextBlock? forYou, briefAnchor;
 
     // Ask state survives refreshes.
     readonly TextBox askBox = new();
@@ -27,7 +28,7 @@ public sealed class WorkPanel : Window
 
     public WorkPanel(WorkHost host, string? prepId, bool brief)
     {
-        this.host = host; prepOpen = prepId; briefOpen = brief;
+        this.host = host; prepOpen = prepId; briefOpen = brief; recapOpen = host.RecapRequested;
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
         ShowInTaskbar = false; Topmost = true; ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.Height; Width = 404;
         MaxHeight = Math.Max(300, SystemParameters.WorkArea.Height - 24);
@@ -56,7 +57,7 @@ public sealed class WorkPanel : Window
 
     void Reposition() => Ui.PlaceBottomRight(this);
 
-    public void Expand(string? prepId, bool brief) { prepOpen = prepId; briefOpen = brief; Refresh(); }
+    public void Expand(string? prepId, bool brief) { prepOpen = prepId; briefOpen = brief; recapOpen = host.RecapRequested; Refresh(); }
 
     void BuildAsk()
     {
@@ -125,40 +126,41 @@ public sealed class WorkPanel : Window
 
         if (!e.Settings.Enabled) body.Children.Add(Ui.Text("Work assistant is off. Turn it on from the tray menu.", 12, false, Ui.Dim));
 
-        // NEXT
-        var next = st.Meetings.Where(m => m.EndTime is { } end && end > now && m.StartTime != null).OrderBy(m => m.StartTime).FirstOrDefault();
-        if (next != null)
-        {
-            body.Children.Add(Section("NEXT"));
-            var col = new StackPanel();
-            var start = next.StartTime!.Value;
-            var mins = (start - now).TotalMinutes;
-            col.Children.Add(Ui.Text(next.Title, 14, true));
-            col.Children.Add(Ui.Text(mins > 0 ? $"{Ui.Clock(start)} · in {(mins < 60 ? $"{(int)Math.Ceiling(mins)} min" : $"{(int)(mins / 60)} h {(int)(mins % 60)} min")}" : $"{Ui.Clock(start)} · now", 12, false, Ui.Dim));
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            if (MeetingPlanner.IsHttps(next.JoinUrl)) row.Children.Add(Ui.Button("Join", () => Ui.OpenUrl(next.JoinUrl), primary: true));
-            if (st.Preps.ContainsKey(next.Id)) row.Children.Add(Ui.Button(prepOpen == next.Id ? "Hide prep" : "Prep", () => { prepOpen = prepOpen == next.Id ? null : next.Id; Refresh(); }));
-            col.Children.Add(row);
-            if (prepOpen == next.Id && st.Preps.TryGetValue(next.Id, out var prep)) col.Children.Add(PrepView(prep));
-            body.Children.Add(Ui.CardBox(col));
-        }
-        else if (prepOpen != null && st.Preps.TryGetValue(prepOpen, out var p2))
+        // TODAY: next meeting, top open items, brief line.
+        var sum = TodayLogic.Summarize(st.Meetings, st.Items, st.Preps.Keys.ToHashSet(), st.Brief, now);
+        body.Children.Add(TodayCard(sum, st));
+        if (sum.Next == null && prepOpen != null && st.Preps.TryGetValue(prepOpen, out var p2))
         {
             body.Children.Add(Section("PREP"));
             body.Children.Add(Ui.CardBox(PrepView(p2)));
         }
 
         // FOR YOU
-        body.Children.Add(Section("FOR YOU"));
+        forYou = Section("FOR YOU");
+        body.Children.Add(forYou);
         var items = st.Items.OrderBy(i => i.Urgency == "high" ? 0 : i.Urgency == "normal" ? 1 : 2).ToList();
         if (items.Count == 0) body.Children.Add(Ui.Text(st.LastScanSuccess == null ? "Nothing yet." : "Nothing needs you right now.", 12, false, Ui.Dim));
         foreach (var i in items.Take(12)) body.Children.Add(ItemRow(i));
         if (items.Count > 12) body.Children.Add(Ui.Text($"+{items.Count - 12} more", 11, false, Ui.Grey));
 
+        // Friday recap (visible 72 hours after it was made)
+        if (Dumpcito.Core.Work.RecapSchedule.IsVisible(st, DateTimeOffset.Now))
+        {
+            body.Children.Add(Section("FRIDAY RECAP"));
+            var rcol = new StackPanel();
+            var rhead = Ui.Text(recapOpen ? "Hide" : FirstLine(st.Recap!) + "  ▸", 12, false, Ui.Dim);
+            rhead.Cursor = Cursors.Hand;
+            rhead.MouseLeftButtonUp += (_, _) => { recapOpen = !recapOpen; Refresh(); };
+            rcol.Children.Add(rhead);
+            if (recapOpen) rcol.Children.Add(Ui.Text(st.Recap!, 12, false, Brushes.White));
+            body.Children.Add(Ui.CardBox(rcol));
+        }
+
         // Morning brief
         if (!string.IsNullOrWhiteSpace(st.Brief))
         {
-            body.Children.Add(Section("MORNING BRIEF"));
+            briefAnchor = Section("MORNING BRIEF");
+            body.Children.Add(briefAnchor);
             var col = new StackPanel();
             var head = Ui.Text(briefOpen ? "Hide" : FirstLine(st.Brief) + "  ▸", 12, false, Ui.Dim);
             head.Cursor = Cursors.Hand;
@@ -185,6 +187,59 @@ public sealed class WorkPanel : Window
         body.Children.Add(answerActions);
     }
 
+    UIElement TodayCard(TodaySummary sum, WorkState st)
+    {
+        var col = new StackPanel();
+        col.Children.Add(Ui.Text(sum.Header, 14, true));
+
+        if (sum.Next is { } n)
+        {
+            var start = n.Meeting.StartTime!.Value;
+            var meet = new StackPanel();
+            meet.Children.Add(Ui.Text(n.Meeting.Title, 14, true));
+            meet.Children.Add(Ui.Text($"{Ui.Clock(start)} · {n.Until}", 12, false, Ui.Dim));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            if (n.CanJoin) row.Children.Add(Ui.Button("Join", () => Ui.OpenUrl(n.Meeting.JoinUrl), primary: true));
+            // The panel has no manual prep action, so Prep appears once a prep exists.
+            if (n.HasPrep) row.Children.Add(Ui.Button(prepOpen == n.Meeting.Id ? "Hide prep" : "Prep", () => { prepOpen = prepOpen == n.Meeting.Id ? null : n.Meeting.Id; Refresh(); }));
+            meet.Children.Add(row);
+            if (prepOpen == n.Meeting.Id && st.Preps.TryGetValue(n.Meeting.Id, out var prep)) meet.Children.Add(PrepView(prep));
+            var card = Ui.CardBox(meet); card.Margin = new Thickness(0, 10, 0, 6);
+            col.Children.Add(card);
+        }
+
+        var items = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        if (sum.Empty)
+        {
+            var empty = new StackPanel { Orientation = Orientation.Horizontal };
+            empty.Children.Add(Ui.Dot(false));
+            empty.Children.Add(Ui.Text(st.LastScanSuccess == null ? "Nothing yet." : TodayLogic.EmptyText, 12, false, Ui.Dim));
+            items.Children.Add(empty);
+        }
+        else
+        {
+            foreach (var i in sum.Top) items.Children.Add(ItemRow(i, openLink: true));
+            if (sum.More > 0)
+            {
+                var more = Ui.Text($"{sum.More} more", 12, false, Ui.Dim);
+                more.TextDecorations = TextDecorations.Underline; more.Cursor = Cursors.Hand;
+                more.MouseLeftButtonUp += (_, _) => forYou?.BringIntoView();
+                items.Children.Add(more);
+            }
+        }
+        col.Children.Add(items);
+
+        if (sum.BriefLine.Length > 0)
+        {
+            var line = Ui.Text("Brief: " + sum.BriefLine, 11, false, Ui.Grey);
+            line.Margin = new Thickness(0, 6, 0, 0); line.Cursor = Cursors.Hand;
+            line.MouseLeftButtonUp += (_, _) => { briefOpen = true; Refresh(); briefAnchor?.BringIntoView(); };
+            col.Children.Add(line);
+        }
+        col.Margin = new Thickness(0, 0, 0, 4);
+        return col;
+    }
+
     static string FirstLine(string t) => t.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "";
 
     static TextBlock Section(string t) { var x = Ui.Text(t, 10, true, Ui.Grey); x.Margin = new Thickness(0, 12, 0, 6); return x; }
@@ -203,7 +258,7 @@ public sealed class WorkPanel : Window
         return col;
     }
 
-    UIElement ItemRow(WorkItem i)
+    UIElement ItemRow(WorkItem i, bool openLink = false)
     {
         var text = new StackPanel();
         text.Children.Add(Ui.Text(i.Title, 13, true));
@@ -211,10 +266,22 @@ public sealed class WorkPanel : Window
         text.Children.Add(Ui.Text(meta, 11, false, Ui.Dim));
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(Ui.Dot(i.IsHigh)); row.Children.Add(text);
-        var box = Ui.CardBox(row, 10, new Thickness(12, 8, 12, 8));
+        UIElement content = row;
+        if (openLink && MeetingPlanner.IsHttps(i.Url))
+        {
+            var url0 = i.Url;
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(row);
+            var open = Ui.Button("Open", () => Ui.OpenUrl(url0)); open.Margin = new Thickness(8, 0, 0, 0); open.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(open, 1); g.Children.Add(open);
+            content = g;
+        }
+        var box = Ui.CardBox(content, 10, new Thickness(12, 8, 12, 8));
         box.Margin = new Thickness(0, 0, 0, 6);
         if (MeetingPlanner.IsHttps(i.Url)) { box.Cursor = Cursors.Hand; var url = i.Url; box.MouseLeftButtonUp += (_, _) => Ui.OpenUrl(url); }
-        text.MaxWidth = 330;
+        text.MaxWidth = 270;
         return box;
     }
 }
