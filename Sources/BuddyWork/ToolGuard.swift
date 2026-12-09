@@ -14,6 +14,9 @@ public enum ToolGuard {
     static let readPrefixes = ["get", "list", "search", "read", "find", "query", "fetch", "describe", "lookup", "download",
                                "soql", "sosl", "suggest", "whoami", "discover", "count", "view"]
 
+    /// The org's custom claude.ai connector "Pipeline Buddy". `propose_update` only queues a change behind a Slack Save/Cancel tap.
+    static let pipelineBuddyServer = ["claude", "ai", "pipeline", "buddy"]
+
     public static func tokens(_ s: String) -> [String] {
         var out: [String] = []
         var piece: [Character] = []
@@ -47,6 +50,10 @@ public enum ToolGuard {
         var t = tokens(tool)
         let s = Set(tokens(server))
         if t.isEmpty { return .deny }
+        if tokens(server) == pipelineBuddyServer {
+            if t == ["find", "my", "opportunities"] { return .allow }
+            if t == ["propose", "update"] { return mode == .draft ? .allow : .deny }
+        }
         if t.count > 1, s.contains(t[0]) { t.removeFirst() }
         if mode == .draft, t.contains("draft") || t.contains("drafts") {
             if !Set(t).isDisjoint(with: ["delete", "remove", "trash", "discard"]) { return .deny }

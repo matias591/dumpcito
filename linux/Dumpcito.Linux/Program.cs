@@ -31,6 +31,11 @@ public static class Program
         if (args.Contains("--work-run"))
             return WorkCliRunner.WorkRun(args, Environment.ProcessPath ?? "/opt/dumpcito/Dumpcito", Console.WriteLine);
 
+        // Leave a trace of any unexpected crash (same idea as crash.log on Windows).
+        AppDomain.CurrentDomain.UnhandledException += (_, a) =>
+        {
+            try { File.AppendAllText(Path.Combine(WorkStore.DefaultDataDir, "crash.log"), DateTime.Now.ToString("o") + "\n" + a.ExceptionObject + "\n\n"); } catch { }
+        };
         Smoke = args.Contains("--no-setup-smoke");
         Autostart = args.Contains("--autostart");
 

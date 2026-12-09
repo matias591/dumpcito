@@ -23,6 +23,10 @@ public static class SkinFactory
     {
         BuddySkin.Dumpling => new CompanionEngine(new DumplingPainter()),
         BuddySkin.Orca => new CompanionEngine(new OrcaPainter()),
+        BuddySkin.Dog => new CompanionEngine(new DogPainter()),
+        BuddySkin.Seapod => new CompanionEngine(new SeapodPainter()),
+        BuddySkin.Orcu => new CompanionEngine(new OrcuPainter()),
+        BuddySkin.BizzApps => new CompanionEngine(new BizzAppsPainter()),
         BuddySkin.Jelly => new JellyEngine(),
         BuddySkin.Pixel => new PixelEngine(),
         _ => new PocketEngine(),

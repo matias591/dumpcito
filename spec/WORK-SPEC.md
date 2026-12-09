@@ -107,12 +107,13 @@ Algorithm, `classify(name, mode)`:
 2. Anything not starting with `mcp__`: deny (no shell, files, web or agents).
 3. `rest` = name after `mcp__`. `i` = index of the first `__` in `rest`. If `i <= 0` or nothing follows it: deny. `server` = `rest[0..i)`, `tool` = `rest[i+2..]`.
 4. `tokens(s)`: split on every run of characters outside `[A-Za-z0-9]`; inside each piece, split between a lowercase letter or digit and a following uppercase letter; lowercase everything; drop empties. `T = tokens(tool)`, `S = set(tokens(server))`. If `T` is empty: deny.
-5. If `T` has more than one token and `T[0]` is in `S`, drop `T[0]` (`slack_read_channel` on server `claude_ai_Slack` becomes `read, channel`).
-6. Only in `draft` mode, if `T` contains `draft` or `drafts`: deny if `T` contains any of `delete remove trash discard`; deny if `T` contains `send` unless `T` ends with `message, draft`; otherwise allow.
-7. If `T` is exactly `execute, read`: allow.
-8. If any token is in WRITE: deny. WRITE = `create update delete remove send post insert upsert edit write modify move copy share trash archive publish transition assign invite cancel approve reject submit mark unmark apply upload respond reply forward merge trigger execute import restore rename grant revoke pay transfer refund untrash`.
-9. If `T[0]` starts with any of `get list search read find query fetch describe lookup download soql sosl suggest whoami discover count view`: allow.
-10. Deny.
+5. Pipeline Buddy exception (checked on the raw tool tokens, before step 6). If `tokens(server)` is exactly `claude, ai, pipeline, buddy` (the org's custom claude.ai connector "Pipeline Buddy", tool names `mcp__claude_ai_Pipeline_Buddy__<tool>`): `T` = `find, my, opportunities` is allowed in both modes; `T` = `propose, update` is allowed only in `draft` mode (denied in `read`). `propose_update` is safe by design: it writes nothing, it queues a change and the user must tap Save in a Slack message. Any other server, however similar (`claude_ai_Pipeline_Buddy_2`, `pipeline_buddy`, `claude_ai_Evil`), gets no exception, so its `propose_update` is denied by step 8 like any other write. Other Pipeline Buddy tool names fall through to the normal steps.
+6. If `T` has more than one token and `T[0]` is in `S`, drop `T[0]` (`slack_read_channel` on server `claude_ai_Slack` becomes `read, channel`).
+7. Only in `draft` mode, if `T` contains `draft` or `drafts`: deny if `T` contains any of `delete remove trash discard`; deny if `T` contains `send` unless `T` ends with `message, draft`; otherwise allow.
+8. If `T` is exactly `execute, read`: allow.
+9. If any token is in WRITE: deny. WRITE = `create update delete remove send post insert upsert edit write modify move copy share trash archive publish transition assign invite cancel approve reject submit mark unmark apply upload respond reply forward merge trigger execute import restore rename grant revoke pay transfer refund untrash`.
+10. If `T[0]` starts with any of `get list search read find query fetch describe lookup download soql sosl suggest whoami discover count view`: allow.
+11. Deny.
 
 Unknown verbs are denied on purpose. `tool-guard-cases.json` is the test vector.
 
@@ -123,7 +124,7 @@ Prompt injection: messages and emails Claude reads are untrusted. The guard is w
 `render(templateName, team, vars)`:
 
 1. Take `templates[templateName]` from `profiles.json`.
-2. Replace `{{teamScan}}`, `{{teamPrep}}` and `{{teamPhone}}` with the team's `scan`, `prep` and `phone` strings.
+2. Replace `{{teamScan}}`, `{{teamPrep}}`, `{{teamPhone}}` and `{{teamAsk}}` with the team's `scan`, `prep`, `phone` and `ask` strings (`ask` is optional and empty for teams that have none; `{{teamAsk}}` sits directly after the draft sentence in the `ask` template, so an empty value leaves the prompt unchanged).
 3. One left-to-right pass replacing every `{{name}}` (`name` = ASCII letters only) with `vars[name]`, or with an empty string when missing. `teamName` defaults to the team's `name`. Replacement values are never scanned again, so a user question containing `{{now}}` stays literal.
 
 Variables: `now` and `since` and `until` and `start` are ISO 8601 with the local UTC offset, seconds precision (`2026-12-01T09:00:00+02:00`). `timezone` is the IANA id (macOS `TimeZone.current.identifier`; Windows `TimeZoneInfo.Local` converted with `TimeZoneInfo.TryConvertWindowsIdToIanaId`, falling back to the Windows id). `render-cases.json` is the test vector.
@@ -170,7 +171,7 @@ The user types (or, on macOS, says) a question. Render template `ask` with `now`
 
 ## Connector status
 
-From the `init` event of every run, keep the latest status per server name. A server seen as `connected` in any run in the last 24 hours counts as connected. Map servers to the five sources by case-insensitive name match:
+From the `init` event of every run, keep the latest status per server name. A server seen as `connected` in any run in the last 24 hours counts as connected. Map servers to the six sources by case-insensitive name match:
 
 | Source | Matches |
 | --- | --- |
@@ -179,6 +180,9 @@ From the `init` event of every run, keep the latest status per server name. A se
 | Calendar | `calendar`, `microsoft 365` |
 | Confluence | `atlassian`, `confluence` |
 | Salesforce | `salesforce` |
+| Pipeline Buddy | `pipeline buddy` (underscores count as spaces) |
+
+Pipeline Buddy is the org's custom connector for Sales (two tools: `find_my_opportunities` reads the user's own open opportunities; `propose_update` queues a Next Steps, Notes or Close Date change that only takes effect when the user taps Save in a Slack message). No separate settings URL is known for it, so its Connect link is the generic one below. The Sales templates prefer `find_my_opportunities` when the connector is available and fall back to Salesforce; the Sales `ask` rule (`teams[].ask`) tells Claude to say a proposed change is waiting for the Save tap in Slack.
 
 Each source is connected, needs sign-in (`needs-auth`), checking (`pending`) or missing. "Connect" opens `https://claude.ai/settings/connectors`. A quick check run (Haiku, prompt `Reply with OK.`, guard `read`) refreshes the status on demand and during setup.
 
@@ -188,7 +192,7 @@ Shown on first launch when neither work mode nor any coding tool is set up, and 
 
 1. **What do you use Dumpcito for?** Coding agents (the existing tour) or Work. For Work: pick the team (Support, Sales, Customer Success, Other).
 2. **Connect Claude.** Found and signed in: show email and org. Missing: **Install Claude** (visible terminal, see above). Not signed in: **Sign in** (visible terminal). Poll until done.
-3. **Your connections.** The five sources with their status and **Connect** links; **Check again** runs the quick check.
+3. **Your connections.** The six sources with their status and **Connect** links; **Check again** runs the quick check.
 4. **On your phone.** Text: install the Claude app (App Store or Google Play) and sign in with the same work account; the same connections work there. For a morning brief on the phone, create a scheduled task in the Claude app (Cowork) with the prompt below, weekdays at 08:00; Claude notifies the phone when it runs. **Copy prompt** copies `render("phoneBrief", team, {})`.
 5. **Done.** Enables work mode and runs the first scan (which shows at most one digest).
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// The selectable character looks. The raw value is what gets persisted.
 public enum BuddySkin: String, CaseIterable, Sendable, Identifiable {
-    case jelly, pixel, pocket, dumpling, orca
+    case jelly, pixel, pocket, dumpling, orca, dog, seapod, orcu, bizzapps
 
     public var id: String { rawValue }
 
@@ -13,6 +13,10 @@ public enum BuddySkin: String, CaseIterable, Sendable, Identifiable {
         case .pocket: "Pocket"
         case .dumpling: "Dumpling"
         case .orca: "Orca"
+        case .dog: "Dog"
+        case .seapod: "Seapod"
+        case .orcu: "Orcu"
+        case .bizzapps: "BizzApps"
         }
     }
 
@@ -23,6 +27,10 @@ public enum BuddySkin: String, CaseIterable, Sendable, Identifiable {
         case .pocket: "A pocket handheld with an LCD face."
         case .dumpling: "A pan-fried gyoza that steams when needed."
         case .orca: "A plush orca that sprays and waves."
+        case .dog: "A happy pup that wags, pants and fetches your attention."
+        case .seapod: "The Seapod device, with a blinking status light."
+        case .orcu: "Orcu, our mascot: the orca from the onboarding film."
+        case .bizzapps: "The BizzApps cube, building itself tier by tier."
         }
     }
 }

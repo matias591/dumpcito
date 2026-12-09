@@ -117,7 +117,7 @@ public enum McpList {
 public enum ConnectorMapper {
     static let matches: [(WorkSource, [String])] = [
         (.slack, ["slack"]), (.email, ["gmail", "outlook", "microsoft 365"]), (.calendar, ["calendar", "microsoft 365"]),
-        (.confluence, ["atlassian", "confluence"]), (.salesforce, ["salesforce"]),
+        (.confluence, ["atlassian", "confluence"]), (.salesforce, ["salesforce"]), (.pipelineBuddy, ["pipeline buddy"]),
     ]
 
     static func normalize(_ s: String) -> String { s.lowercased().replacingOccurrences(of: "_", with: " ") }

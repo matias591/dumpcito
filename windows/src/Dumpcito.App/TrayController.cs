@@ -35,7 +35,7 @@ public sealed class TrayController : IDisposable
     public void Start()
     {
         try { store.Prune(); } catch { }
-        icon.Icon = MakeIcon();
+        icon.Icon = Resilience.TrayIcon();
         icon.Text = "Dumpcito";
         icon.Visible = true;
         icon.ContextMenuStrip = new Forms.ContextMenuStrip();
@@ -45,6 +45,8 @@ public sealed class TrayController : IDisposable
         try { work.Start(); } catch { }
         icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) { if (work!.Enabled) work.TogglePanel(); else ShowConnect(); } };
         StartBuddy();
+        // Always on: keep launch-at-login enabled unless the user switched it off on purpose.
+        try { if (!prefs.LoginOff && !AgentConnector.LaunchAtLogin) AgentConnector.LaunchAtLogin = true; } catch { }
         timer.Tick += (_, _) => Poll();
         timer.Start();
         _ = UpdateLoop();
@@ -89,7 +91,7 @@ public sealed class TrayController : IDisposable
         menu.Items.Add("Connect agents…", null, (_, _) => ShowConnect());
         AddCharacterItems(menu);
         var login = new Forms.ToolStripMenuItem("Launch at login") { Checked = AgentConnector.LaunchAtLogin, CheckOnClick = true };
-        login.CheckedChanged += (_, _) => { try { AgentConnector.LaunchAtLogin = login.Checked; } catch { } };
+        login.CheckedChanged += (_, _) => { try { AgentConnector.LaunchAtLogin = login.Checked; prefs.LoginOff = !login.Checked; prefs.Save(); } catch { } };
         menu.Items.Add(login);
         if (updater.ReadyVersion is { } ready)
             menu.Items.Add($"Restart to update to {ready}", null, (_, _) => InstallUpdate());
@@ -228,21 +230,6 @@ public sealed class TrayController : IDisposable
         connectWindow.Closed += (_, _) => connectWindow = null;
         connectWindow.Show();
         connectWindow.Activate();
-    }
-
-    /// A small rounded dark square with a green dot, drawn in code so no asset file is needed.
-    static Icon MakeIcon()
-    {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var bg = new SolidBrush(Color.FromArgb(0x27, 0x27, 0x2A));
-            g.FillEllipse(bg, 1, 1, 30, 30);
-            using var dot = new SolidBrush(Color.FromArgb(0x4A, 0xDE, 0x80));
-            g.FillEllipse(dot, 9, 9, 14, 14);
-        }
-        return Icon.FromHandle(bmp.GetHicon());
     }
 
     public void Dispose()

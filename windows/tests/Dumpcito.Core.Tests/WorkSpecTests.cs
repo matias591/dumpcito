@@ -361,4 +361,29 @@ public class McpListSpecTests
         ConnectorStatus.Record(st, new[] { new McpServer("claude.ai SalesforceMCP", "needs-auth") }, now, authoritative: true);
         Assert.Equal(SourceStatus.NeedsSignIn, ConnectorStatus.StatusOf(st, WorkSource.Salesforce, now));
     }
+
+    [Fact]
+    public void PipelineBuddyConnectorStatus()
+    {
+        var st = new WorkState(); var now = DateTimeOffset.Now;
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai Slack", "connected") }, now);
+        Assert.Equal(SourceStatus.Missing, ConnectorStatus.StatusOf(st, WorkSource.PipelineBuddy, now));
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai Pipeline Buddy", "needs-auth") }, now);
+        Assert.Equal(SourceStatus.NeedsSignIn, ConnectorStatus.StatusOf(st, WorkSource.PipelineBuddy, now));
+        ConnectorStatus.Record(st, new[] { new McpServer("claude.ai Pipeline Buddy", "connected") }, now, authoritative: true);
+        Assert.Equal(SourceStatus.Connected, ConnectorStatus.StatusOf(st, WorkSource.PipelineBuddy, now));
+        Assert.Equal("Pipeline Buddy", ConnectorStatus.Label(WorkSource.PipelineBuddy));
+    }
+
+    [Fact]
+    public void OnlySalesMentionsPipelineBuddy()
+    {
+        var p = WorkProfiles.Bundled();
+        var v = new Dictionary<string, string> { ["now"] = "N", ["timezone"] = "Z", ["since"] = "S", ["until"] = "U", ["question"] = "Q", ["start"] = "T", ["title"] = "T", ["meetingId"] = "M", ["attendees"] = "A" };
+        foreach (var tpl in new[] { "scan", "prep", "ask" }) Assert.Contains("find_my_opportunities", p.Render(tpl, "sales", v));
+        Assert.Contains("waiting for their Save tap in Slack", p.Render("ask", "sales", v));
+        foreach (var team in new[] { "support", "cs", "general" })
+            foreach (var tpl in new[] { "scan", "prep", "ask", "phoneBrief" }) Assert.DoesNotContain("Pipeline Buddy", p.Render(tpl, team, v));
+        Assert.Contains(p.Team("sales").Examples, e => e.Contains("Update next steps"));
+    }
 }

@@ -10,6 +10,7 @@ public class BuddySkinTests
     /// Every skin must run every mood for a while without throwing, drawing NaN, or drawing nothing.
     [Theory]
     [InlineData(BuddySkin.Jelly)] [InlineData(BuddySkin.Pixel)] [InlineData(BuddySkin.Pocket)] [InlineData(BuddySkin.Dumpling)] [InlineData(BuddySkin.Orca)]
+    [InlineData(BuddySkin.Dog)] [InlineData(BuddySkin.Seapod)] [InlineData(BuddySkin.Orcu)] [InlineData(BuddySkin.BizzApps)]
     public void EverySkinRunsEveryMood(BuddySkin skin)
     {
         var eng = SkinFactory.Make(skin);

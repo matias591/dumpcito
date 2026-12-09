@@ -23,6 +23,7 @@ public static class Program
         }
 
         if (args.Contains("--work-run")) return WorkCli.WorkRun(args);
+        if (args.Contains("--watchdog")) return Resilience.Watch(args);
 
         // Run from anywhere else: install to %LOCALAPPDATA%\Dumpcito and start that copy.
         if (!args.Contains("--no-install") && Environment.GetEnvironmentVariable("DUMPCITO_NO_INSTALL") == null
@@ -37,10 +38,12 @@ public static class Program
         }
         if (!first) return 0;
         Updater.CleanOld();
+        Resilience.StartWatchdog(args);
 
         var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        Resilience.Install(app);
         using var tray = new TrayController(app);
-        tray.Start();
+        try { tray.Start(); } catch (Exception e) { Resilience.Log("start", e); throw; }
         return app.Run();
     }
 }

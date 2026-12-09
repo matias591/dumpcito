@@ -15,7 +15,7 @@ public enum WorkTeam: String, CaseIterable, Sendable, Codable {
 }
 
 public enum WorkSource: String, CaseIterable, Sendable, Codable {
-    case slack, email, calendar, confluence, salesforce
+    case slack, email, calendar, confluence, salesforce, pipelineBuddy
     public var displayName: String {
         switch self {
         case .slack: "Slack"
@@ -23,6 +23,7 @@ public enum WorkSource: String, CaseIterable, Sendable, Codable {
         case .calendar: "Calendar"
         case .confluence: "Confluence"
         case .salesforce: "Salesforce"
+        case .pipelineBuddy: "Pipeline Buddy"
         }
     }
 }

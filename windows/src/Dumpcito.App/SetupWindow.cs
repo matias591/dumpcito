@@ -28,7 +28,7 @@ public sealed class SetupWindow : Window
     {
         this.host = host; this.openCodingSetup = openCodingSetup;
         team = host.Engine.Settings.Team;
-        Title = "Dumpcito setup"; Width = 500; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
+        Icon = Resilience.WindowIcon(); Title = "Dumpcito setup"; Width = 500; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = Ui.Bg; FontFamily = Ui.Font;
         Content = page;
         poll.Tick += async (_, _) => await Poll();

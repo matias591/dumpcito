@@ -4,7 +4,7 @@ namespace Dumpcito.Core.Buddy;
 public enum MoodKind { Idle, Meeting, Listening, Choosing, Finished, NeedsYou, Sent, Error, Work, WorkHigh, AskThinking, AskAnswer }
 
 /// The selectable looks. The name is what gets saved.
-public enum BuddySkin { Jelly, Pixel, Pocket, Dumpling, Orca }
+public enum BuddySkin { Jelly, Pixel, Pocket, Dumpling, Orca, Dog, Seapod, Orcu, BizzApps }
 
 public static class BuddySkins
 {
@@ -16,7 +16,12 @@ public static class BuddySkins
         BuddySkin.Pixel => "An 8-bit mascot with an antenna LED.",
         BuddySkin.Pocket => "A pocket handheld with an LCD face.",
         BuddySkin.Dumpling => "A pan-fried gyoza that steams when needed.",
-        _ => "A plush orca that sprays and waves.",
+        BuddySkin.Orca => "A plush orca that sprays and waves.",
+        BuddySkin.Dog => "A happy pup that wags, pants and fetches your attention.",
+        BuddySkin.Seapod => "The Seapod device, with a blinking status light.",
+        BuddySkin.Orcu => "Orcu, our mascot: the orca from the onboarding film.",
+        BuddySkin.BizzApps => "The BizzApps cube, building itself tier by tier.",
+        _ => "A pocket handheld with an LCD face.",
     };
 
     public static BuddySkin Parse(string? name) => Enum.TryParse<BuddySkin>(name, true, out var s) ? s : BuddySkin.Jelly;

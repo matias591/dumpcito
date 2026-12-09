@@ -20,7 +20,7 @@ public sealed class ConnectWindow : Window
     public ConnectWindow(AgentConnector connector)
     {
         this.connector = connector;
-        Title = "Dumpcito: connect your agents"; Width = 480; SizeToContent = SizeToContent.Height;
+        Icon = Resilience.WindowIcon(); Title = "Dumpcito: connect your agents"; Width = 480; SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x1B)); FontFamily = Font;
 

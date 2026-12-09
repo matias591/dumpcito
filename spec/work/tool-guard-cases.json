@@ -940,6 +940,116 @@
    "tool": "mcp__example__run_report",
    "mode": "draft",
    "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__find_my_opportunities",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__find_my_opportunities",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__propose_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__propose_update",
+   "mode": "draft",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__propose_delete",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__propose_delete",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__send_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__send_update",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__propose_update_now",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy__propose_update_now",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy_2__propose_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline_Buddy_2__propose_update",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Evil__propose_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Evil__propose_update",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__pipeline_buddy__propose_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__pipeline_buddy__propose_update",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline__propose_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Pipeline__propose_update",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Salesforce__propose_update",
+   "mode": "read",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Salesforce__propose_update",
+   "mode": "draft",
+   "expected": "deny"
+  },
+  {
+   "tool": "mcp__claude_ai_Evil__find_my_opportunities",
+   "mode": "read",
+   "expected": "allow"
+  },
+  {
+   "tool": "mcp__claude_ai_Evil__find_my_opportunities",
+   "mode": "draft",
+   "expected": "allow"
   }
  ]
 }

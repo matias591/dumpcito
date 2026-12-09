@@ -12,10 +12,14 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\dumpcito.ico</ApplicationIcon>
     <!-- Single-file publish: one standalone exe (native WPF DLLs inside, unpacked on first run), compressed to stay under Drive's 100 MB scan limit. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\dumpcito.ico" LogicalName="dumpcito.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Dumpcito.Core\Dumpcito.Core.csproj" />
   </ItemGroup>

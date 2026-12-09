@@ -73,7 +73,7 @@ public static class MeetingPlanner
     public static bool IsHttps(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
 }
 
-public enum WorkSource { Slack, Email, Calendar, Confluence, Salesforce }
+public enum WorkSource { Slack, Email, Calendar, Confluence, Salesforce, PipelineBuddy }
 public enum SourceStatus { Connected, NeedsSignIn, Checking, Missing }
 
 /// Parses `claude mcp list`. Spec: spec/work/mcp-list-cases.json.
@@ -112,9 +112,10 @@ public static class ConnectorStatus
         [WorkSource.Calendar] = new[] { "calendar", "microsoft 365" },
         [WorkSource.Confluence] = new[] { "atlassian", "confluence" },
         [WorkSource.Salesforce] = new[] { "salesforce" },
+        [WorkSource.PipelineBuddy] = new[] { "pipeline buddy", "pipeline_buddy" },
     };
 
-    public static string Label(WorkSource s) => s == WorkSource.Email ? "Email" : s.ToString();
+    public static string Label(WorkSource s) => s switch { WorkSource.Email => "Email", WorkSource.PipelineBuddy => "Pipeline Buddy", _ => s.ToString() };
 
     /// `authoritative` is a real health check (`claude mcp list`): it also clears an old "connected" memory when a server is not connected now.
     /// A run's init event is only a snapshot taken before slow servers have connected, so it can say "pending" for a healthy one.

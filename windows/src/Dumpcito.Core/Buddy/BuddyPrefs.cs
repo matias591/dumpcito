@@ -9,6 +9,8 @@ public sealed class BuddyPrefs
     public string Skin { get; set; } = nameof(BuddySkin.Jelly);
     public bool Visible { get; set; } = true;
     public bool Sounds { get; set; } = true;
+    /// The user switched Launch at login off on purpose; otherwise Dumpcito keeps it on.
+    public bool LoginOff { get; set; }
 
     public BuddySkin SkinValue { get => BuddySkins.Parse(Skin); set => Skin = value.ToString(); }
 

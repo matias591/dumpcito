@@ -27,6 +27,10 @@ extension BuddySkin {
         case .pocket: PocketEngine()
         case .dumpling: CompanionEngine(painter: DumplingPainter())
         case .orca: CompanionEngine(painter: OrcaPainter())
+        case .dog: CompanionEngine(painter: DogPainter())
+        case .seapod: CompanionEngine(painter: SeapodPainter())
+        case .orcu: CompanionEngine(painter: OrcuPainter())
+        case .bizzapps: CompanionEngine(painter: BizzAppsPainter())
         }
     }
 }

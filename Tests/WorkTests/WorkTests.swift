@@ -45,7 +45,7 @@ final class RenderTests: XCTestCase {
     }
 
     func testValuesAreNotRescanned() throws {
-        let p = WorkProfiles(templates: ["t": "Q: {{question}} / {{missing}}|"], teams: [WorkTeamProfile(id: "general", name: "G", scan: "", prep: "", phone: "", examples: [])])
+        let p = WorkProfiles(templates: ["t": "Q: {{question}} / {{missing}}|"], teams: [WorkTeamProfile(id: "general", name: "G", scan: "", prep: "", phone: "", ask: "", examples: [])])
         XCTAssertEqual(p.render("t", team: "general", vars: ["question": "{{now}}"]), "Q: {{now}} / |")
     }
 
@@ -287,5 +287,30 @@ final class McpListTests: XCTestCase {
         XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.salesforce], .pending)
         ConnectorMapper.merge([("claude.ai SalesforceMCP", "connected")], into: &recs, now: now, authoritative: true)
         XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.salesforce], .connected)
+    }
+
+    func testPipelineBuddyConnectorStatus() {
+        var recs: [String: ConnectorRecord] = [:]
+        let now = Date()
+        ConnectorMapper.merge([("claude.ai Slack", "connected")], into: &recs, now: now)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.pipelineBuddy], .missing)
+        ConnectorMapper.merge([("claude.ai Pipeline Buddy", "needs-auth")], into: &recs, now: now)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.pipelineBuddy], .needsAuth)
+        ConnectorMapper.merge([("claude.ai Pipeline Buddy", "connected")], into: &recs, now: now, authoritative: true)
+        XCTAssertEqual(ConnectorMapper.states(records: recs, now: now)[.pipelineBuddy], .connected)
+        XCTAssertEqual(WorkSource.pipelineBuddy.displayName, "Pipeline Buddy")
+    }
+
+    func testOnlySalesMentionsPipelineBuddy() throws {
+        let profiles = try WorkProfiles.parse(Data(contentsOf: specDir.appendingPathComponent("profiles.json")))
+        let vars = ["now": "N", "timezone": "Z", "since": "S", "until": "U", "question": "Q", "start": "T", "title": "T", "meetingId": "M", "attendees": "A"]
+        for team in ["sales"] {
+            for tpl in ["scan", "prep", "ask"] { XCTAssertTrue(profiles.render(tpl, team: team, vars: vars).contains("find_my_opportunities"), "\(team) \(tpl)") }
+        }
+        XCTAssertTrue(profiles.render("ask", team: "sales", vars: vars).contains("waiting for their Save tap in Slack"))
+        for team in ["support", "cs", "general"] {
+            for tpl in ["scan", "prep", "ask", "phoneBrief"] { XCTAssertFalse(profiles.render(tpl, team: team, vars: vars).contains("Pipeline Buddy"), "\(team) \(tpl)") }
+        }
+        XCTAssertTrue(profiles.team("sales").examples.contains { $0.contains("Update next steps") })
     }
 }

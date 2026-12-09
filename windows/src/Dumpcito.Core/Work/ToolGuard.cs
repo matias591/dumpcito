@@ -16,6 +16,9 @@ public static class ToolGuard
 
     static readonly string[] ReadPrefixes = ("get list search read find query fetch describe lookup download soql sosl suggest whoami discover count view").Split(' ');
 
+    /// The org's custom claude.ai connector "Pipeline Buddy". `propose_update` only queues a change behind a Slack Save/Cancel tap.
+    static readonly string[] PipelineBuddyServer = { "claude", "ai", "pipeline", "buddy" };
+
     public static List<string> Tokens(string s)
     {
         var result = new List<string>();
@@ -51,6 +54,11 @@ public static class ToolGuard
         var t = Tokens(tool);
         var s = new HashSet<string>(Tokens(server));
         if (t.Count == 0) return false;
+        if (Tokens(server).SequenceEqual(PipelineBuddyServer))
+        {
+            if (t.SequenceEqual(new[] { "find", "my", "opportunities" })) return true;
+            if (t.SequenceEqual(new[] { "propose", "update" })) return mode == "draft";
+        }
         if (t.Count > 1 && s.Contains(t[0])) t.RemoveAt(0);
 
         if (mode == "draft" && (t.Contains("draft") || t.Contains("drafts")))

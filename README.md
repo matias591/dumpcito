@@ -5,7 +5,7 @@ A small companion that lives on your desktop. It taps you when a coding agent (C
 - **Alerts that matter, driven by hooks only.** A permission prompt, a finished turn that took 20 seconds or more, a meeting about to start. Dumpcito never guesses from transcripts, idle time or window titles, so there are no phantom alerts.
 - **It finds you.** Hops to the display you are on. While it needs you it trails your cursor, and holds still when you move toward it so you can click it.
 - **Hold to talk.** Hold `Ctrl+Option+Space`, say something, and send your words plus a screenshot to a Claude Code session. Speech is recognised on your Mac.
-- **Five skins, on Mac, Windows and Linux.** Jelly, Pixel, Pocket, Dumpling and Orca float in the corner of your screen and react to alerts. Right-click it to switch skins (on Windows and Linux also tray menu > Character), mute sounds, pause or hide it. On Mac the menu also replays the tour.
+- **Nine skins, on Mac, Windows and Linux.** Jelly, Pixel, Pocket, Dumpling, Orca, Dog, Seapod, Orcu (our mascot) and BizzApps float in the corner of your screen and react to alerts. Right-click it to switch skins (on Windows and Linux also tray menu > Character), mute sounds, pause or hide it. On Mac the menu also replays the tour.
 - **Work mode (optional).** Not a coder? Dumpcito can watch Slack, email, your calendar and Salesforce through your company's Claude connectors, tell you what needs you, prepare you for meetings, and answer questions. See [Work mode](#work-mode).
 
 Two native apps: macOS 14 or later (Apple Silicon or Intel), and Windows 10/11 (x64, tray app with the floating character). The Windows app is new and has had less real-world testing; see [Windows](#windows).
@@ -46,6 +46,7 @@ A desk assistant for Support, Sales, Customer Success or anyone else. Pick **Wor
 - **Morning brief.** The first check of the day also writes a short brief: today's meetings, the top open items, what is due.
 - **Meeting prep.** About 20 minutes before a meeting with other people, it pulls the account, open cases or deals, recent emails and Slack threads, and Confluence pages, and writes a short prep with talking points. Five minutes before, the meeting card has **Join** and **Prep**.
 - **Ask Claude.** Type a question in the panel (or hold to talk on the Mac): "What's the latest on case 00012345?", "Which of my accounts renew next quarter?", "Draft a reply to Dana". Follow-up questions keep the context.
+- **Pipeline Buddy (Sales).** If your Claude organisation has the Pipeline Buddy connector, Dumpcito shows it under Connections and uses it to find your own open opportunities. In Ask you can say "Update next steps on my Acme deal": Claude only proposes the change, and nothing is saved in Salesforce until you tap **Save** in the Slack message Pipeline Buddy sends you.
 - **On your phone.** Install the Claude app (App Store or Google Play) and sign in with the same work account: the same connections work there. The setup's phone step gives you a morning-brief prompt to schedule in the Claude app, which then notifies your phone.
 
 How it works and what it needs:
@@ -121,6 +122,8 @@ Ad-hoc signing changes the app's identity on every build, so macOS asks for perm
 Layout: `BuddyCore` (models), `BuddySessions` (hook, state files, detector, installers), `BuddyCalendar`, `BuddyCapture` (hotkey, screenshot, speech), `BuddyUI` (characters, menu, tour), `BuddyApp` (window, wiring).
 
 ## Windows
+
+Dumpcito is meant to stay on: it launches at login (unless you switch that off in the tray menu), keeps running through errors, and a small watchdog restarts it if it stops unexpectedly. Quit from the tray menu stops it. Unexpected errors are written to `crash.log` next to `Dumpcito.exe` (`%LOCALAPPDATA%\Dumpcito`).
 
 A native tray app (C#, .NET 8, WPF) with the same hook pipeline and the same alert rules. It passes the same 16 replay scenarios as the Mac app (`spec/scenarios`).
 

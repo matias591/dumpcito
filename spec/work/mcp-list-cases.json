@@ -42,6 +42,20 @@
           "failed"
         ]
       ]
+    },
+    {
+      "name": "pipeline buddy custom connector",
+      "input": "claude.ai Pipeline Buddy: https://pipeline-buddy.example/mcp - ✔ Connected\nclaude.ai Slack: https://mcp.slack.com/mcp - ! Needs authentication\n",
+      "expected": [
+        [
+          "claude.ai Pipeline Buddy",
+          "connected"
+        ],
+        [
+          "claude.ai Slack",
+          "needs-auth"
+        ]
+      ]
     }
   ]
 }
